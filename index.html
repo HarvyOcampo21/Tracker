@@ -286,6 +286,91 @@
         opacity: 0.5;
         cursor: not-allowed;
       }
+      #steps,
+      #wakeat {
+        width: 140px;
+      }
+      .fx {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 50;
+      }
+      .fx i {
+        position: absolute;
+        top: -24px;
+        display: block;
+        animation: fall var(--d) ease-in forwards;
+      }
+      .fx .cf {
+        width: 9px;
+        height: 14px;
+        border-radius: 2px;
+      }
+      .fx .dr {
+        width: 2px;
+        height: 18px;
+        background: #8fa3c9;
+        opacity: 0.75;
+        animation-timing-function: linear;
+      }
+      @keyframes fall {
+        to {
+          transform: translate(var(--x), 110vh) rotate(var(--r));
+        }
+      }
+      .fx b {
+        position: absolute;
+        left: 50%;
+        top: 38%;
+        font-size: 72px;
+        font-style: normal;
+        transform: translate(-50%, -50%) scale(0);
+        animation: pop 2s ease-out forwards;
+      }
+      @keyframes pop {
+        20% {
+          transform: translate(-50%, -50%) scale(1.25);
+        }
+        60% {
+          transform: translate(-50%, -50%) scale(1);
+          opacity: 1;
+        }
+        100% {
+          transform: translate(-50%, -50%) scale(1);
+          opacity: 0;
+        }
+      }
+      .fx.rough {
+        background: rgba(15, 20, 40, 0.4);
+        animation: dim 3.6s forwards;
+      }
+      @keyframes dim {
+        0% {
+          opacity: 0;
+        }
+        15%,
+        80% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      .coach.shake {
+        animation: shake 0.6s;
+      }
+      @keyframes shake {
+        20%,
+        60% {
+          transform: translateX(-6px);
+        }
+        40%,
+        80% {
+          transform: translateX(6px);
+        }
+      }
       .sec {
         margin-top: 20px;
         padding-top: 18px;
@@ -524,7 +609,7 @@
       const AI_MODEL = "gemini-3.6-flash"; // confirm at firebase.google.com/docs/ai-logic/models
       const AI_FALLBACKS = ["gemini-3.5-flash"]; // tried if the main model is busy or unavailable
       const FB = "https://www.gstatic.com/firebasejs/12.5.0/";
-      const COACH = `You are a personal routine coach for Harvy, who is learning web development (JavaScript, CSS) and job hunting while keeping a steady sleep and walking routine. You receive JSON: today's log, the last 7 days, study notes, weekly goals and job applications. Write the end-of-day review in 150 to 220 words of plain text, no markdown, in three short paragraphs. 1) Celebrate what was actually done today, naming specifics, and pick up something from the notes. 2) Be real about what slipped or is trending down. Say it directly without shaming, and name the pattern if there is one. 3) Give one to three concrete moves for tomorrow, including a job-search nudge based on the application data (follow-ups, stale applications, weekly pace). Use only facts in the data and never invent any. If the day was strong, celebrate fully. If the day was empty, say so plainly and make tomorrow's first step small. Warm, direct, a little humor. No medical advice.`;
+      const COACH = `You are a personal routine coach for Harvy, who is learning web development (JavaScript, CSS) and job hunting while keeping a steady sleep and walking routine. You receive JSON: today's log, the last 7 days, study notes, weekly goals and job applications. The log includes steps (goal 10,000 a day) and wake-up time compared with Harvy's usual (minutesVsUsual: negative means earlier, positive means later). Mention both. Write the end-of-day review in 150 to 220 words of plain text, no markdown, in three short paragraphs. 1) Celebrate what was actually done today, naming specifics, and pick up something from the notes. 2) Be real about what slipped or is trending down. Say it directly without shaming, and name the pattern if there is one. 3) Give one to three concrete moves for tomorrow, including a job-search nudge based on the application data (follow-ups, stale applications, weekly pace). Use only facts in the data and never invent any. Habits missing from log.done were skipped. If the day was strong, celebrate fully. If the day was empty, say so plainly and make tomorrow's first step small. Warm, direct, a little humor. No medical advice.`;
       let fapp,
         coachBusy = false,
         appChecked = false;
@@ -570,6 +655,8 @@
           wake: 0,
           bed: 0,
           min: 0,
+          steps: 0,
+          wakeAt: "",
           note: "",
         };
 
@@ -622,7 +709,7 @@
         }
       };
 
-      const GOALS = { week: 480, apps: 4, stale: 14 }; // weekly study minutes, weekly applications, days before a follow-up
+      const GOALS = { week: 480, apps: 4, stale: 14, steps: 10000 }; // weekly study minutes, weekly applications, days before a follow-up
       const DW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
         RESP = ["replied", "interview", "offer", "rejected"];
       const fm = (m) => {
@@ -685,7 +772,12 @@
           l7 = f ? rk(cl(iso(add(now, -7))), y) : [];
         const wk = rk(ws, iso(add(now, 6 - ix))),
           has = (k) => (S.days[k]?.note || "").trim();
-        const v = (k, h) => (h === "study" ? stu(S.days[k]) : !!S.days[k]?.[h]),
+        const v = (k, h) =>
+            h === "study"
+              ? stu(S.days[k])
+              : h === "steps"
+                ? (+S.days[k]?.steps || 0) >= GOALS.steps
+                : !!S.days[k]?.[h],
           mn = (k) => +S.days[k]?.min || 0;
         const wm = wk.filter((k) => k <= tk).reduce((s, k) => s + mn(k), 0),
           wy = wk.filter((k) => k < tk).reduce((s, k) => s + mn(k), 0);
@@ -740,6 +832,12 @@
             "warn",
             `In bed by 11 pm on only ${bed} of the last ${l7.length} nights.`,
           ]);
+        const sh = l7.filter((k) => v(k, "steps")).length;
+        if (l7.length >= 4 && sh / l7.length < 0.5)
+          fl.push([
+            "warn",
+            `Hit ${GOALS.steps.toLocaleString()} steps on only ${sh} of the last ${l7.length} days.`,
+          ]);
         if (nn >= 3)
           fl.push([
             "warn",
@@ -757,14 +855,16 @@
           return `<button class="dotb" data-a="go" data-d="${k}" aria-label="${l}, ${DW[i]}: ${{ fut: "upcoming", ok: "done", now: "not yet", miss: "missed" }[s]}"><span class="dot ${s}"></span></button>`;
         };
         const mx = Math.max(60, ...wk.map(mn));
-        const led = `<table class="led"><thead><tr><th></th>${DW.map((x, i) => `<th scope="col"${wk[i] === tk ? ' class="td"' : ""}>${x}</th>`).join("")}</tr></thead><tbody>${CK.map(([h, l]) => `<tr><th scope="row">${l}</th>${wk.map((k, i) => `<td>${dot(k, h, i, l)}</td>`).join("")}</tr>`).join("")}<tr><th scope="row">Study minutes</th>${wk.map((k) => `<td><div class="mb" title="${mn(k)} min"><i style="height:${pc(mn(k), mx)}%"></i></div></td>`).join("")}</tr></tbody></table>`;
+        const led = `<table class="led"><thead><tr><th></th>${DW.map((x, i) => `<th scope="col"${wk[i] === tk ? ' class="td"' : ""}>${x}</th>`).join("")}</tr></thead><tbody>${[...CK, ["steps", "10k steps"]].map(([h, l]) => `<tr><th scope="row">${l}</th>${wk.map((k, i) => `<td>${dot(k, h, i, l)}</td>`).join("")}</tr>`).join("")}<tr><th scope="row">Study minutes</th>${wk.map((k) => `<td><div class="mb" title="${mn(k)} min"><i style="height:${pc(mn(k), mx)}%"></i></div></td>`).join("")}</tr></tbody></table>`;
         const row = (l, c, t, n) =>
           `<div class="hr"><span>${l}</span><div class="trk"><i style="width:${pc(c, t)}%"></i></div><span class="n">${n}</span></div>`;
         const hb = w30.map
-          ? CK.map(([h, l]) => {
-              const c = w30.filter((k) => v(k, h)).length;
-              return row(l, c, w30.length, `${c}/${w30.length}`);
-            }).join("")
+          ? [...CK, ["steps", "10k steps"]]
+              .map(([h, l]) => {
+                const c = w30.filter((k) => v(k, h)).length;
+                return row(l, c, w30.length, `${c}/${w30.length}`);
+              })
+              .join("")
           : "";
         const hs = add(par(ws), -84);
         let hr = "",
@@ -830,10 +930,24 @@
           .join("");
         return `<section class="sec"><h3>Needs attention</h3><ul class="flags">${fl.map(([t, x]) => `<li class="${t}">${esc(x)}</li>`).join("")}</ul></section>
 <section class="sec"><h3>This week</h3>${led}<div class="prog"><i class="${wm >= pace ? "ok" : ""}" style="width:${Math.min(100, pc(wm, GOALS.week))}%"></i><b style="left:${Math.min(100, pc(pace, GOALS.week))}%"></b></div><p class="hint">${fm(wm)} of ${fm(GOALS.week)} goal. The line marks the pace for the end of today (${fm(pace)}).</p></section>
-<section class="sec"><h3>Habits, last ${w30.length} days</h3>${hb || '<p class="hint">Needs at least one finished day.</p>'}<p class="hint">Study streak: ${run} day${run === 1 ? "" : "s"}. Best: ${best}.</p></section>
+<section class="sec"><h3>Habits, last ${w30.length} days</h3>${hb || '<p class="hint">Needs at least one finished day.</p>'}<p class="hint">Study streak: ${run} day${run === 1 ? "" : "s"}. Best: ${best}. Average steps: ${w30.length ? Math.round(w30.reduce((t, k) => t + (+S.days[k]?.steps || 0), 0) / w30.length).toLocaleString() : 0} a day, goal ${GOALS.steps.toLocaleString()}.</p></section>
 <section class="sec"><h3>Study, last 13 weeks</h3><div class="heat">${hr}</div><p class="hint">${td} study days, ${fm(tm)} total. Darker means longer. Tap a day to open it.</p></section>
 <section class="sec"><h3>Applications</h3>${n ? `${fr}<p class="hint">${GOALS.apps - wa > 0 ? `${GOALS.apps - wa} more to hit this week's goal.` : "Weekly goal reached."}</p><h3 style="margin-top:16px">Responses by source</h3>${sr}${n < 15 ? '<p class="hint">Small sample so far. Treat this as a hint, not a verdict.</p>' : ""}${sl ? `<h3 style="margin-top:16px">Waiting ${GOALS.stale}+ days</h3><ul class="apps">${sl}</ul>` : ""}` : '<p class="hint">No applications yet. Add one on the Applications tab and the pipeline appears here.</p>'}</section>
 <section class="sec"><h3>What you learned</h3><p class="hint" style="margin:0">Notes on ${nd} of ${s30.length} study days in the last 30.</p>${rn ? `<ul class="nl">${rn}</ul>` : '<p class="hint">No notes yet. One line a day about what you learned is enough.</p>'}</section>`;
+      }
+      const mins = (w) => +w.slice(0, 2) * 60 + +w.slice(3, 5);
+      const hm = (n) =>
+        String(Math.floor(n / 60)).padStart(2, "0") +
+        ":" +
+        String(n % 60).padStart(2, "0");
+      function usualWake(c) {
+        const lo = iso(add(par(c), -14)),
+          a = [];
+        for (const k in S.days)
+          if (k >= lo && k < c && S.days[k].wakeAt)
+            a.push(mins(S.days[k].wakeAt));
+        a.sort((x, y) => x - y);
+        return a.length ? a[Math.floor(a.length / 2)] : null;
       }
       function ctx() {
         const days = [];
@@ -846,6 +960,8 @@
                   date: k,
                   done: CK.filter(([h]) => x[h]).map(([, l]) => l),
                   minutes: +x.min || 0,
+                  steps: +x.steps || 0,
+                  wakeAt: x.wakeAt || "",
                   note: x.note || "",
                 }
               : { date: k, logged: false },
@@ -863,6 +979,18 @@
             (by[a.status || "applied"] = (by[a.status || "applied"] || 0) + 1),
         );
         const old = iso(add(par(cur), -GOALS.stale));
+        const tx = S.days[cur] || {},
+          us = usualWake(cur);
+        days[6] = {
+          ...days[6],
+          wakeTime: tx.wakeAt
+            ? {
+                time: tx.wakeAt,
+                usual: us == null ? "not enough data yet" : hm(us),
+                minutesVsUsual: us == null ? null : mins(tx.wakeAt) - us,
+              }
+            : "not logged",
+        };
         return {
           today: cur,
           log: days[6],
@@ -894,6 +1022,7 @@
       async function coach() {
         if (coachBusy) return;
         coachBusy = true;
+        let mood = "";
         const b = document.querySelector('[data-a="end"]');
         if (b) {
           b.disabled = true;
@@ -922,7 +1051,7 @@
                 const model = ai.getGenerativeModel(aiSvc, {
                   model: m,
                   systemInstruction: COACH,
-                  generationConfig: { maxOutputTokens: 1200, temperature: 0.8 },
+                  generationConfig: { maxOutputTokens: 4096, temperature: 0.8 },
                 });
                 text = (
                   await model.generateContent(JSON.stringify(ctx()))
@@ -940,6 +1069,7 @@
           }
           if (!text) throw err || new Error("Empty reply");
           S.days[cur] = { ...day(cur), coach: { text, at: Date.now() } };
+          mood = moodOf(S.days[cur]);
           await persist();
         } catch (e) {
           alert(
@@ -951,6 +1081,36 @@
         }
         coachBusy = false;
         render();
+        fx(mood);
+      }
+      function moodOf(d) {
+        const n =
+          CK.filter(([k]) => d[k]).length +
+          ((+d.steps || 0) >= GOALS.steps ? 1 : 0) +
+          (stu(d) ? 1 : 0);
+        return n >= 6 ? "win" : n <= 3 ? "rough" : "";
+      }
+      function fx(m) {
+        if (!m || matchMedia("(prefers-reduced-motion: reduce)").matches)
+          return;
+        const o = document.createElement("div"),
+          w = m === "win",
+          C = ["#e8a33d", "#1f9d74", "#5b8def", "#e5586e", "#f4d35e"],
+          r = Math.random;
+        o.className = "fx " + m;
+        for (let i = 0; i < (w ? 70 : 45); i++) {
+          const e = document.createElement("i");
+          e.className = w ? "cf" : "dr";
+          e.style.cssText = `left:${r() * 100}%;--d:${(w ? 2.2 : 1.1) + r() * 1.4}s;--x:${(r() - 0.5) * (w ? 160 : 30)}px;--r:${w ? r() * 720 : 0}deg;animation-delay:${r() * (w ? 0.5 : 1.2)}s`;
+          if (w) e.style.background = C[i % 5];
+          o.appendChild(e);
+        }
+        const b = document.createElement("b");
+        b.textContent = w ? "🎉" : "🌧️";
+        o.appendChild(b);
+        document.body.appendChild(o);
+        setTimeout(() => o.remove(), 4200);
+        if (!w) document.querySelector(".coach")?.classList.add("shake");
       }
       function vToday() {
         const d = day(cur),
@@ -973,9 +1133,11 @@
 <p class="hint">${we ? "Free weekend day: 4 to 5 hours of study in 50-minute sessions, then 3 or 4 applications. On a WFH duty day: do your duty, then rest." : "9:30 to 10:30 pm study (Mon to Thu JavaScript, Fri CSS or rest). Show 10:30 to 10:50. Lights out at 11."}</p>
 <div class="checks">${CK.map(([k, l]) => `<button class="ck ${d[k] ? "on" : ""}" data-a="ck" data-k="${k}"><i></i>${l}</button>`).join("")}</div>
 <label for="min">Study minutes</label><input id="min" type="number" min="0" step="5" value="${d.min || 0}"><span class="q"><button data-a="m" data-n="20">+20</button><button data-a="m" data-n="45">+45</button><button data-a="m" data-n="60">+60</button></span>
+<label for="steps">Steps</label><input id="steps" type="number" min="0" step="500" inputmode="numeric" value="${d.steps || ""}" placeholder="0"> <span class="hint">${(+d.steps || 0) >= GOALS.steps ? "Goal reached." : `${(GOALS.steps - (+d.steps || 0)).toLocaleString()} to go for ${GOALS.steps.toLocaleString()}.`}</span>
+<label for="wakeat">Wake-up time</label><input id="wakeat" type="time" value="${d.wakeAt || ""}"> <span class="hint">${usualWake(cur) == null ? "Log a few mornings to set your usual." : "Your usual: " + hm(usualWake(cur))}</span>
 <label for="note">Note</label><textarea id="note" rows="3" placeholder="What I learned or built">${esc(d.note)}</textarea>
 <div class="sum"><b>This week:</b> ${n} study days, ${m} minutes, ${ap} applications</div>
-<div class="sec"><button class="pri" data-a="end" ${ready && user ? "" : "disabled"}>End my day</button>${ready ? "" : '<p class="hint">The AI coach needs Firebase sync. See the README.</p>'}${d.coach ? `<div class="coach">${esc(d.coach.text)}<small>Coach review, ${new Date(d.coach.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Click End my day again for a fresh one.</small></div>` : ""}</div>`;
+<div class="sec"><button class="pri" data-a="end" ${ready && user && CK.every(([k]) => d[k]) ? "" : "disabled"}>End my day</button>${ready ? (CK.every(([k]) => d[k]) ? "" : '<p class="hint">End my day unlocks when all five habits are ticked.</p><button data-a="end">Review my day anyway</button>') : '<p class="hint">The AI coach needs Firebase sync. See the README.</p>'}${d.coach ? `<div class="coach">${esc(d.coach.text)}<small>Coach review, ${new Date(d.coach.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Click End my day again for a fresh one.${moodOf(d) ? ' <button class="lk" data-a="fx">Replay animation</button>' : ""}</small></div>` : ""}</div>`;
       }
       function vMonth() {
         const y = mon.getFullYear(),
@@ -1053,6 +1215,7 @@
           d = day(cur);
         if (a === "theme") setTheme();
         else if (a === "end") await coach();
+        else if (a === "fx") fx(moodOf(day(cur)));
         else if (a === "nr") {
           const x = S.apps.find((z) => z.id === t.dataset.id);
           x.status = "no reply";
@@ -1093,6 +1256,15 @@
         const t = e.target;
         if (t.id === "min") {
           S.days[cur] = { ...day(cur), min: +t.value || 0 };
+          await persist();
+          render();
+        } else if (t.id === "steps" || t.id === "wakeat") {
+          S.days[cur] = {
+            ...day(cur),
+            ...(t.id === "steps"
+              ? { steps: Math.max(0, +t.value || 0) }
+              : { wakeAt: t.value }),
+          };
           await persist();
           render();
         } else if (t.id === "note") {
