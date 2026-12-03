@@ -522,6 +522,7 @@
       const APPCHECK_KEY = "6LdEXD4uAAAAAAc1OL4Isfj5GeD1dVS6uPquQ7eK"; // reCAPTCHA v3 site key (see README). Required once App Check is enforced.
       const APPCHECK_ENTERPRISE = true; // set true if you register with Fraud Defense (reCAPTCHA Enterprise) instead of v3
       const AI_MODEL = "gemini-3.6-flash"; // confirm at firebase.google.com/docs/ai-logic/models
+      const AI_FALLBACKS = ["gemini-3.5-flash"]; // tried if the main model is busy or unavailable
       const FB = "https://www.gstatic.com/firebasejs/12.5.0/";
       const COACH = `You are a personal routine coach for Harvy, who is learning web development (JavaScript, CSS) and job hunting while keeping a steady sleep and walking routine. You receive JSON: today's log, the last 7 days, study notes, weekly goals and job applications. Write the end-of-day review in 150 to 220 words of plain text, no markdown, in three short paragraphs. 1) Celebrate what was actually done today, naming specifics, and pick up something from the notes. 2) Be real about what slipped or is trending down. Say it directly without shaming, and name the pattern if there is one. 3) Give one to three concrete moves for tomorrow, including a job-search nudge based on the application data (follow-ups, stale applications, weekly pace). Use only facts in the data and never invent any. If the day was strong, celebrate fully. If the day was empty, say so plainly and make tomorrow's first step small. Warm, direct, a little humor. No medical advice.`;
       let fapp,
@@ -912,19 +913,33 @@
             });
             appChecked = true;
           }
-          const model = ai.getGenerativeModel(
-            ai.getAI(fapp, { backend: new ai.GoogleAIBackend() }),
-            {
-              model: AI_MODEL,
-              systemInstruction: COACH,
-              generationConfig: { maxOutputTokens: 1200, temperature: 0.8 },
-            },
-          );
-          const r = await model.generateContent(JSON.stringify(ctx()));
-          S.days[cur] = {
-            ...day(cur),
-            coach: { text: r.response.text().trim(), at: Date.now() },
-          };
+          const aiSvc = ai.getAI(fapp, { backend: new ai.GoogleAIBackend() });
+          let text = "",
+            err;
+          for (const m of [AI_MODEL, ...AI_FALLBACKS]) {
+            for (let t = 0; t < 2 && !text; t++) {
+              try {
+                const model = ai.getGenerativeModel(aiSvc, {
+                  model: m,
+                  systemInstruction: COACH,
+                  generationConfig: { maxOutputTokens: 1200, temperature: 0.8 },
+                });
+                text = (
+                  await model.generateContent(JSON.stringify(ctx()))
+                ).response
+                  .text()
+                  .trim();
+              } catch (e) {
+                err = e;
+                if (!/500|503|demand|overload|unavailable/i.test(e.message))
+                  break;
+                await new Promise((r) => setTimeout(r, 2500));
+              }
+            }
+            if (text) break;
+          }
+          if (!text) throw err || new Error("Empty reply");
+          S.days[cur] = { ...day(cur), coach: { text, at: Date.now() } };
           await persist();
         } catch (e) {
           alert(
