@@ -3,6 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var t = localStorage.getItem("rt:theme");
+        if (t) document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <title>Harvy’s Routine Tracker</title>
     <style>
       :root {
@@ -10,8 +17,44 @@
         --mute: #5d6685;
         --line: #d7dcea;
         --bg: #f6f7fb;
+        --sf: #fff;
+        --sf2: #eef0f7;
         --amb: #e8a33d;
         --ambbg: #fdf0d8;
+        --pf: #fff;
+        --good: #1f9d74;
+        --bad: #c93a4e;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --ink: #e9ecf6;
+          --mute: #9aa4c4;
+          --line: #2a3354;
+          --bg: #0e1322;
+          --sf: #161c31;
+          --sf2: #1c2340;
+          --amb: #f0b24f;
+          --ambbg: #3a2f17;
+          --pf: #0e1322;
+          --good: #4cc3a0;
+          --bad: #f08796;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --ink: #e9ecf6;
+        --mute: #9aa4c4;
+        --line: #2a3354;
+        --bg: #0e1322;
+        --sf: #161c31;
+        --sf2: #1c2340;
+        --amb: #f0b24f;
+        --ambbg: #3a2f17;
+        --pf: #0e1322;
+        --good: #4cc3a0;
+        --bad: #f08796;
+        color-scheme: dark;
       }
       * {
         box-sizing: border-box;
@@ -28,7 +71,7 @@
           sans-serif;
       }
       .w {
-        max-width: 640px;
+        max-width: 720px;
         margin: 0 auto;
         padding: 16px 14px 60px;
       }
@@ -67,7 +110,7 @@
         color: inherit;
       }
       button {
-        background: #fff;
+        background: var(--sf);
         border: 1px solid var(--line);
         border-radius: 10px;
         padding: 8px 12px;
@@ -78,16 +121,16 @@
       }
       #tabs .on {
         background: var(--ink);
-        color: #fff;
+        color: var(--pf);
         border-color: var(--ink);
       }
       .pri {
         background: var(--ink);
-        color: #fff;
+        color: var(--pf);
         border-color: var(--ink);
       }
       main {
-        background: #fff;
+        background: var(--sf);
         border: 1px solid var(--line);
         border-radius: 14px;
         padding: 16px;
@@ -142,7 +185,7 @@
         border-radius: 8px;
         padding: 8px;
         width: 100%;
-        background: #fff;
+        background: var(--sf);
       }
       #min {
         width: 110px;
@@ -212,6 +255,235 @@
       .apps select {
         width: auto;
       }
+      .ck.on i::after {
+        content: "";
+        display: block;
+        width: 6px;
+        height: 11px;
+        margin: 1px 0 0 5px;
+        border: solid var(--pf);
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      #theme {
+        padding: 6px 8px;
+        line-height: 0;
+      }
+      .coach {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-left: 4px solid var(--amb);
+        background: var(--ambbg);
+        border-radius: 0 10px 10px 0;
+        white-space: pre-wrap;
+      }
+      .coach small {
+        display: block;
+        color: var(--mute);
+        margin-top: 6px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .sec {
+        margin-top: 20px;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+      }
+      .sec:first-child {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 0 0 8px;
+      }
+      .sec .hint {
+        margin: 8px 0 0;
+      }
+      .flags {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+      }
+      .flags li {
+        padding: 6px 0 6px 12px;
+        border-left: 4px solid var(--amb);
+      }
+      .flags .bad {
+        border-color: var(--bad);
+      }
+      .flags .good {
+        border-color: var(--good);
+      }
+      .led {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+      .led th {
+        font-weight: 500;
+        text-align: left;
+        padding: 3px 2px;
+      }
+      .led thead th {
+        text-align: center;
+        color: var(--mute);
+      }
+      .led .td {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .led td {
+        text-align: center;
+        padding: 0;
+      }
+      .dotb {
+        border: 0;
+        background: none;
+        padding: 4px;
+        line-height: 0;
+      }
+      .dot {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        vertical-align: middle;
+      }
+      .dot.ok {
+        background: var(--good);
+      }
+      .dot.miss {
+        border-color: var(--bad);
+      }
+      .dot.now {
+        border: 2px dashed var(--amb);
+      }
+      .dot.fut {
+        width: 5px;
+        height: 5px;
+        background: var(--line);
+        margin: 0 6px;
+      }
+      .mb {
+        height: 46px;
+        width: 60%;
+        margin: 4px auto 0;
+        display: flex;
+        align-items: flex-end;
+      }
+      .mb i {
+        display: block;
+        width: 100%;
+        background: var(--amb);
+        border-radius: 3px 3px 0 0;
+        min-height: 1px;
+      }
+      .prog,
+      .trk {
+        position: relative;
+        height: 10px;
+        background: var(--sf2);
+        border-radius: 5px;
+        margin-top: 10px;
+      }
+      .trk {
+        margin: 0;
+      }
+      .prog i,
+      .trk i {
+        display: block;
+        height: 100%;
+        background: var(--amb);
+        border-radius: 5px;
+      }
+      .prog i.ok,
+      .trk i {
+        background: var(--good);
+      }
+      .prog b {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 2px;
+        background: var(--ink);
+      }
+      .hr {
+        display: grid;
+        grid-template-columns: 8.5rem 1fr 4.5rem;
+        gap: 10px;
+        align-items: center;
+        padding: 4px 0;
+        font-size: 0.9rem;
+      }
+      .hr .n {
+        text-align: right;
+        color: var(--mute);
+      }
+      .heat {
+        display: grid;
+        grid-template-columns: 14px repeat(13, 1fr);
+        gap: 3px;
+      }
+      .gl {
+        font-size: 0.6rem;
+        color: var(--mute);
+        line-height: 1.6;
+      }
+      .hc {
+        padding: 0;
+        border: 0;
+        aspect-ratio: 1;
+        border-radius: 3px;
+        min-width: 0;
+      }
+      .l0 {
+        background: var(--sf2);
+      }
+      .l1 {
+        background: color-mix(in srgb, var(--amb) 28%, var(--sf2));
+      }
+      .l2 {
+        background: color-mix(in srgb, var(--amb) 55%, var(--sf2));
+      }
+      .l3 {
+        background: color-mix(in srgb, var(--amb) 80%, var(--sf2));
+      }
+      .l4 {
+        background: var(--amb);
+      }
+      .lk {
+        border: 0;
+        background: none;
+        padding: 0;
+        text-decoration: underline;
+        font-weight: 600;
+      }
+      .nl {
+        list-style: none;
+        padding: 0;
+        margin: 8px 0 0;
+        display: grid;
+        gap: 6px;
+        font-size: 0.9rem;
+      }
+      @media (max-width: 480px) {
+        .hr {
+          grid-template-columns: 6.5rem 1fr 3.6rem;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .prog i,
+        .trk i {
+          transition: width 0.4s;
+        }
+      }
       button:focus-visible,
       input:focus-visible,
       select:focus-visible,
@@ -225,10 +497,14 @@
     <div class="w">
       <header>
         <h1>Routine Tracker</h1>
-        <div id="acct"></div>
+        <div style="display: flex; gap: 6px; align-items: center">
+          <button id="theme" data-a="theme"></button>
+          <div id="acct"></div>
+        </div>
       </header>
       <nav id="tabs">
         <button data-v="today">Today</button
+        ><button data-v="dash">Dashboard</button
         ><button data-v="month">Month</button
         ><button data-v="apps">Applications</button>
       </nav>
@@ -243,6 +519,14 @@
         appId: "1:163363850619:web:6f8541568ddd3ac01f15de",
       };
 
+      const APPCHECK_KEY = "6LdEXD4uAAAAAAc1OL4Isfj5GeD1dVS6uPquQ7eK"; // reCAPTCHA v3 site key (see README). Required once App Check is enforced.
+      const APPCHECK_ENTERPRISE = true; // set true if you register with Fraud Defense (reCAPTCHA Enterprise) instead of v3
+      const AI_MODEL = "gemini-3.6-flash"; // confirm at firebase.google.com/docs/ai-logic/models
+      const FB = "https://www.gstatic.com/firebasejs/12.5.0/";
+      const COACH = `You are a personal routine coach for Harvy, who is learning web development (JavaScript, CSS) and job hunting while keeping a steady sleep and walking routine. You receive JSON: today's log, the last 7 days, study notes, weekly goals and job applications. Write the end-of-day review in 150 to 220 words of plain text, no markdown, in three short paragraphs. 1) Celebrate what was actually done today, naming specifics, and pick up something from the notes. 2) Be real about what slipped or is trending down. Say it directly without shaming, and name the pattern if there is one. 3) Give one to three concrete moves for tomorrow, including a job-search nudge based on the application data (follow-ups, stale applications, weekly pace). Use only facts in the data and never invent any. If the day was strong, celebrate fully. If the day was empty, say so plainly and make tomorrow's first step small. Warm, direct, a little humor. No medical advice.`;
+      let fapp,
+        coachBusy = false,
+        appChecked = false;
       const $ = (s) => document.querySelector(s),
         app = $("#app");
       const iso = (d) =>
@@ -337,6 +621,322 @@
         }
       };
 
+      const GOALS = { week: 480, apps: 4, stale: 14 }; // weekly study minutes, weekly applications, days before a follow-up
+      const DW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        RESP = ["replied", "interview", "offer", "rejected"];
+      const fm = (m) => {
+        m = Math.round(m);
+        return m >= 60
+          ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`
+          : `${m}m`;
+      };
+      const stu = (d) => !!d && (!!d.study || +d.min > 0);
+      const rk = (a, b) => {
+        const o = [];
+        for (let d = par(a); iso(d) <= b; d = add(d, 1)) o.push(iso(d));
+        return o;
+      };
+      const dd = (a, b) => Math.round((par(b) - par(a)) / 864e5);
+      const pc = (n, t) => (t ? Math.round((n / t) * 100) : 0);
+      const ic = (p) =>
+        `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+      const SUN = ic(
+        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+      );
+      const MOON = ic(
+        '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+      );
+      const rt = document.documentElement,
+        sysDark = matchMedia("(prefers-color-scheme: dark)");
+      const isDark = () =>
+        (rt.dataset.theme || (sysDark.matches ? "dark" : "light")) === "dark";
+      function paintTheme() {
+        const b = $("#theme"),
+          d = isDark();
+        b.innerHTML = d ? SUN : MOON;
+        b.setAttribute(
+          "aria-label",
+          d ? "Switch to light mode" : "Switch to dark mode",
+        );
+      }
+      function setTheme() {
+        const t = isDark() ? "light" : "dark";
+        rt.dataset.theme = t;
+        try {
+          localStorage.setItem("rt:theme", t);
+        } catch (e) {}
+        paintTheme();
+      }
+      sysDark.addEventListener("change", paintTheme);
+
+      function vDash() {
+        const now = new Date(),
+          tk = iso(now),
+          ix = (now.getDay() + 6) % 7,
+          ws = iso(add(now, -ix)),
+          ks = Object.keys(S.days).sort(),
+          f = ks[0];
+        if (!f && !S.apps.length)
+          return '<p class="hint">Nothing to analyze yet. Log a day on Today and this page fills in.</p>';
+        const y = iso(add(now, -1)),
+          cl = (a) => (f && a < f ? f : a);
+        const w30 = f ? rk(cl(iso(add(now, -30))), y) : [],
+          l7 = f ? rk(cl(iso(add(now, -7))), y) : [];
+        const wk = rk(ws, iso(add(now, 6 - ix))),
+          has = (k) => (S.days[k]?.note || "").trim();
+        const v = (k, h) => (h === "study" ? stu(S.days[k]) : !!S.days[k]?.[h]),
+          mn = (k) => +S.days[k]?.min || 0;
+        const wm = wk.filter((k) => k <= tk).reduce((s, k) => s + mn(k), 0),
+          wy = wk.filter((k) => k < tk).reduce((s, k) => s + mn(k), 0);
+        const pace = (GOALS.week * (ix + 1)) / 7;
+        let run = 0,
+          best = 0,
+          last = "";
+        if (f)
+          for (const k of rk(f, tk)) {
+            if (stu(S.days[k])) {
+              run++;
+              best = Math.max(best, run);
+              last = k;
+            } else if (k !== tk) run = 0;
+          }
+        const wa = S.apps.filter(
+          (a) => a.date >= wk[0] && a.date <= wk[6],
+        ).length;
+        const stale = S.apps.filter(
+          (a) =>
+            (a.status || "applied") === "applied" &&
+            a.date <= iso(add(now, -GOALS.stale)),
+        );
+        const bed = l7.filter((k) => v(k, "bed")).length,
+          nn = l7.filter((k) => stu(S.days[k]) && !has(k)).length;
+        const gap = last ? dd(last, tk) : f ? dd(f, tk) : 0,
+          fl = [];
+        if (f && gap >= 2)
+          fl.push([
+            "bad",
+            last
+              ? `No study logged for ${gap} days. Last session was ${par(last).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.`
+              : "No study session logged yet.",
+          ]);
+        if (f && ix > 0 && wy < (GOALS.week * ix) / 7 - 30)
+          fl.push([
+            "warn",
+            `Study is ${fm((GOALS.week * ix) / 7 - wy)} behind the weekly pace.`,
+          ]);
+        if (wa + 1 < (GOALS.apps * ix) / 7)
+          fl.push([
+            "warn",
+            `${wa} of ${GOALS.apps} weekly applications sent, and the week is ${ix} days in.`,
+          ]);
+        if (stale.length)
+          fl.push([
+            "warn",
+            `${stale.length} application${stale.length > 1 ? "s have" : " has"} waited ${GOALS.stale}+ days with no update.`,
+          ]);
+        if (l7.length >= 4 && bed / l7.length < 0.5)
+          fl.push([
+            "warn",
+            `In bed by 11 pm on only ${bed} of the last ${l7.length} nights.`,
+          ]);
+        if (nn >= 3)
+          fl.push([
+            "warn",
+            `${nn} recent study days have no note. The note is what you review later.`,
+          ]);
+        if (!fl.length)
+          fl.push([
+            "good",
+            run > 1
+              ? `Nothing slipping. ${run}-day study streak.`
+              : "Nothing slipping this week.",
+          ]);
+        const dot = (k, h, i, l) => {
+          const s = k > tk ? "fut" : v(k, h) ? "ok" : k === tk ? "now" : "miss";
+          return `<button class="dotb" data-a="go" data-d="${k}" aria-label="${l}, ${DW[i]}: ${{ fut: "upcoming", ok: "done", now: "not yet", miss: "missed" }[s]}"><span class="dot ${s}"></span></button>`;
+        };
+        const mx = Math.max(60, ...wk.map(mn));
+        const led = `<table class="led"><thead><tr><th></th>${DW.map((x, i) => `<th scope="col"${wk[i] === tk ? ' class="td"' : ""}>${x}</th>`).join("")}</tr></thead><tbody>${CK.map(([h, l]) => `<tr><th scope="row">${l}</th>${wk.map((k, i) => `<td>${dot(k, h, i, l)}</td>`).join("")}</tr>`).join("")}<tr><th scope="row">Study minutes</th>${wk.map((k) => `<td><div class="mb" title="${mn(k)} min"><i style="height:${pc(mn(k), mx)}%"></i></div></td>`).join("")}</tr></tbody></table>`;
+        const row = (l, c, t, n) =>
+          `<div class="hr"><span>${l}</span><div class="trk"><i style="width:${pc(c, t)}%"></i></div><span class="n">${n}</span></div>`;
+        const hb = w30.map
+          ? CK.map(([h, l]) => {
+              const c = w30.filter((k) => v(k, h)).length;
+              return row(l, c, w30.length, `${c}/${w30.length}`);
+            }).join("")
+          : "";
+        const hs = add(par(ws), -84);
+        let hr = "",
+          tm = 0,
+          td = 0;
+        for (let r = 0; r < 7; r++) {
+          hr += `<span class="gl">${"MTWTFSS"[r]}</span>`;
+          for (let c = 0; c < 13; c++) {
+            const k = iso(add(hs, c * 7 + r)),
+              m = k > tk ? -1 : mn(k);
+            if (m > 0) {
+              tm += m;
+              td++;
+            }
+            hr +=
+              m < 0
+                ? "<i></i>"
+                : `<button class="hc l${m <= 0 ? 0 : m < 45 ? 1 : m < 90 ? 2 : m < 180 ? 3 : 4}" data-a="go" data-d="${k}" aria-label="${k}: ${m} minutes"></button>`;
+          }
+        }
+        const n = S.apps.length,
+          st = (s) =>
+            S.apps.filter((a) => (a.status || "applied") === s).length,
+          rs = S.apps.filter((a) => RESP.includes(a.status)).length;
+        const fr = [
+          ["Sent", n],
+          ["Heard back", rs],
+          ["Interview", st("interview") + st("offer")],
+          ["Offer", st("offer")],
+        ]
+          .map(([l, c]) => row(l, c, n, `${c} (${pc(c, n)}%)`))
+          .join("");
+        const sc = {};
+        S.apps.forEach((a) => {
+          const w = (a.where || "").trim(),
+            k = w.toLowerCase() || "-",
+            o = sc[k] || (sc[k] = { w: w || "Not recorded", n: 0, r: 0 });
+          o.n++;
+          if (RESP.includes(a.status)) o.r++;
+        });
+        const sr = Object.values(sc)
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 5)
+          .map((o) => row(esc(o.w), o.r, o.n, `${o.r} of ${o.n}`))
+          .join("");
+        const sl = stale
+          .slice(0, 4)
+          .map(
+            (a) =>
+              `<li><div><b>${esc(a.company)}</b> ${esc(a.role)}<small>${dd(a.date, tk)} days waiting</small></div><button data-a="nr" data-id="${a.id}">Mark no reply</button></li>`,
+          )
+          .join("");
+        const s30 = w30.filter((k) => stu(S.days[k])),
+          nd = s30.filter(has).length;
+        const rn = ks
+          .filter(has)
+          .slice(-3)
+          .reverse()
+          .map(
+            (k) =>
+              `<li><button class="lk" data-a="go" data-d="${k}">${par(k).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</button> ${esc(has(k).slice(0, 150))}</li>`,
+          )
+          .join("");
+        return `<section class="sec"><h3>Needs attention</h3><ul class="flags">${fl.map(([t, x]) => `<li class="${t}">${esc(x)}</li>`).join("")}</ul></section>
+<section class="sec"><h3>This week</h3>${led}<div class="prog"><i class="${wm >= pace ? "ok" : ""}" style="width:${Math.min(100, pc(wm, GOALS.week))}%"></i><b style="left:${Math.min(100, pc(pace, GOALS.week))}%"></b></div><p class="hint">${fm(wm)} of ${fm(GOALS.week)} goal. The line marks the pace for the end of today (${fm(pace)}).</p></section>
+<section class="sec"><h3>Habits, last ${w30.length} days</h3>${hb || '<p class="hint">Needs at least one finished day.</p>'}<p class="hint">Study streak: ${run} day${run === 1 ? "" : "s"}. Best: ${best}.</p></section>
+<section class="sec"><h3>Study, last 13 weeks</h3><div class="heat">${hr}</div><p class="hint">${td} study days, ${fm(tm)} total. Darker means longer. Tap a day to open it.</p></section>
+<section class="sec"><h3>Applications</h3>${n ? `${fr}<p class="hint">${GOALS.apps - wa > 0 ? `${GOALS.apps - wa} more to hit this week's goal.` : "Weekly goal reached."}</p><h3 style="margin-top:16px">Responses by source</h3>${sr}${n < 15 ? '<p class="hint">Small sample so far. Treat this as a hint, not a verdict.</p>' : ""}${sl ? `<h3 style="margin-top:16px">Waiting ${GOALS.stale}+ days</h3><ul class="apps">${sl}</ul>` : ""}` : '<p class="hint">No applications yet. Add one on the Applications tab and the pipeline appears here.</p>'}</section>
+<section class="sec"><h3>What you learned</h3><p class="hint" style="margin:0">Notes on ${nd} of ${s30.length} study days in the last 30.</p>${rn ? `<ul class="nl">${rn}</ul>` : '<p class="hint">No notes yet. One line a day about what you learned is enough.</p>'}</section>`;
+      }
+      function ctx() {
+        const days = [];
+        for (let i = 6; i >= 0; i--) {
+          const k = iso(add(par(cur), -i)),
+            x = S.days[k];
+          days.push(
+            x
+              ? {
+                  date: k,
+                  done: CK.filter(([h]) => x[h]).map(([, l]) => l),
+                  minutes: +x.min || 0,
+                  note: x.note || "",
+                }
+              : { date: k, logged: false },
+          );
+        }
+        const ws = iso(add(par(cur), -((par(cur).getDay() + 6) % 7)));
+        let wm = 0,
+          streak = 0;
+        for (const k in S.days)
+          if (k >= ws && k <= cur) wm += +S.days[k].min || 0;
+        for (let k = cur; stu(S.days[k]); k = iso(add(par(k), -1))) streak++;
+        const by = {};
+        S.apps.forEach(
+          (a) =>
+            (by[a.status || "applied"] = (by[a.status || "applied"] || 0) + 1),
+        );
+        const old = iso(add(par(cur), -GOALS.stale));
+        return {
+          today: cur,
+          log: days[6],
+          last7: days,
+          weekMinutes: wm,
+          goals: GOALS,
+          studyStreak: streak,
+          applications: {
+            total: S.apps.length,
+            byStatus: by,
+            sentThisWeek: S.apps.filter((a) => a.date >= ws && a.date <= cur)
+              .length,
+            waitingTooLong: S.apps.filter(
+              (a) => (a.status || "applied") === "applied" && a.date <= old,
+            ).length,
+            recent: [...S.apps]
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 5)
+              .map((a) => ({
+                company: a.company,
+                role: a.role,
+                date: a.date,
+                where: a.where,
+                status: a.status,
+              })),
+          },
+        };
+      }
+      async function coach() {
+        if (coachBusy) return;
+        coachBusy = true;
+        const b = document.querySelector('[data-a="end"]');
+        if (b) {
+          b.disabled = true;
+          b.textContent = "Reading your day…";
+        }
+        try {
+          const [ai, ac] = await Promise.all([
+            import(FB + "firebase-ai.js"),
+            import(FB + "firebase-app-check.js"),
+          ]);
+          if (APPCHECK_KEY && !appChecked) {
+            ac.initializeAppCheck(fapp, {
+              provider: new (APPCHECK_ENTERPRISE
+                ? ac.ReCaptchaEnterpriseProvider
+                : ac.ReCaptchaV3Provider)(APPCHECK_KEY),
+              isTokenAutoRefreshEnabled: true,
+            });
+            appChecked = true;
+          }
+          const model = ai.getGenerativeModel(
+            ai.getAI(fapp, { backend: new ai.GoogleAIBackend() }),
+            {
+              model: AI_MODEL,
+              systemInstruction: COACH,
+              generationConfig: { maxOutputTokens: 1200, temperature: 0.8 },
+            },
+          );
+          const r = await model.generateContent(JSON.stringify(ctx()));
+          S.days[cur] = {
+            ...day(cur),
+            coach: { text: r.response.text().trim(), at: Date.now() },
+          };
+          await persist();
+        } catch (e) {
+          alert(
+            "AI coach unavailable: " +
+              (/429|quota|exhausted/i.test(e.message)
+                ? "the free limit is used up for now. Try again later."
+                : e.message),
+          );
+        }
+        coachBusy = false;
+        render();
+      }
       function vToday() {
         const d = day(cur),
           dt = par(cur),
@@ -359,7 +959,8 @@
 <div class="checks">${CK.map(([k, l]) => `<button class="ck ${d[k] ? "on" : ""}" data-a="ck" data-k="${k}"><i></i>${l}</button>`).join("")}</div>
 <label for="min">Study minutes</label><input id="min" type="number" min="0" step="5" value="${d.min || 0}"><span class="q"><button data-a="m" data-n="20">+20</button><button data-a="m" data-n="45">+45</button><button data-a="m" data-n="60">+60</button></span>
 <label for="note">Note</label><textarea id="note" rows="3" placeholder="What I learned or built">${esc(d.note)}</textarea>
-<div class="sum"><b>This week:</b> ${n} study days, ${m} minutes, ${ap} applications</div>`;
+<div class="sum"><b>This week:</b> ${n} study days, ${m} minutes, ${ap} applications</div>
+<div class="sec"><button class="pri" data-a="end" ${ready && user ? "" : "disabled"}>End my day</button>${ready ? "" : '<p class="hint">The AI coach needs Firebase sync. See the README.</p>'}${d.coach ? `<div class="coach">${esc(d.coach.text)}<small>Coach review, ${new Date(d.coach.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Click End my day again for a fresh one.</small></div>` : ""}</div>`;
       }
       function vMonth() {
         const y = mon.getFullYear(),
@@ -405,6 +1006,7 @@
         }</ul>`;
       }
       function render() {
+        paintTheme();
         $("#acct").innerHTML = ready
           ? user
             ? `<button data-a="out">Sign out</button>`
@@ -418,7 +1020,12 @@
             '<p>Sign in to track your routine.</p><button class="pri" data-a="in">Sign in with Google</button>';
           return;
         }
-        app.innerHTML = { today: vToday, month: vMonth, apps: vApps }[view]();
+        app.innerHTML = {
+          today: vToday,
+          dash: vDash,
+          month: vMonth,
+          apps: vApps,
+        }[view]();
       }
       document.addEventListener("click", async (e) => {
         const t = e.target.closest("[data-a],#tabs button");
@@ -429,7 +1036,14 @@
         }
         const a = t.dataset.a,
           d = day(cur);
-        if (a === "in") {
+        if (a === "theme") setTheme();
+        else if (a === "end") await coach();
+        else if (a === "nr") {
+          const x = S.apps.find((z) => z.id === t.dataset.id);
+          x.status = "no reply";
+          await B.saveApp(x);
+          render();
+        } else if (a === "in") {
           try {
             await fb.signInWithPopup(auth, new fb.GoogleAuthProvider());
           } catch (x) {
@@ -489,14 +1103,14 @@
       });
 
       if (ready) {
-        const b = "https://www.gstatic.com/firebasejs/10.12.2/";
+        const b = FB;
         const [ap, au, fs] = await Promise.all([
           import(b + "firebase-app.js"),
           import(b + "firebase-auth.js"),
           import(b + "firebase-firestore.js"),
         ]);
         fb = { ...au, ...fs };
-        const x = ap.initializeApp(CFG);
+        const x = (fapp = ap.initializeApp(CFG));
         auth = au.getAuth(x);
         db = fs.getFirestore(x);
         B = fire;
