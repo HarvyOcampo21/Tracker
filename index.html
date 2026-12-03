@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Harvy’s Routine Tracker</title>
+    <style>
+      :root {
+        --ink: #1b2340;
+        --mute: #5d6685;
+        --line: #d7dcea;
+        --bg: #f6f7fb;
+        --amb: #e8a33d;
+        --ambbg: #fdf0d8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      .w {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 16px 14px 60px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      h1 {
+        font-size: 1.4rem;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 0;
+        text-align: center;
+        flex: 1;
+      }
+      .warn {
+        background: var(--ambbg);
+        padding: 2px 8px;
+        border-radius: 8px;
+        font-size: 0.8rem;
+      }
+      #tabs {
+        display: flex;
+        gap: 6px;
+        margin: 12px 0;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      #tabs button {
+        flex: 1;
+      }
+      #tabs .on {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .pri {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      main {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .hint {
+        color: var(--mute);
+        font-size: 0.9rem;
+        margin: 0 0 12px;
+      }
+      .checks {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .ck {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-align: left;
+        padding: 12px;
+      }
+      .ck i {
+        width: 22px;
+        height: 22px;
+        border: 2px solid var(--line);
+        border-radius: 6px;
+        flex: none;
+      }
+      .ck.on {
+        background: var(--ambbg);
+        border-color: var(--amb);
+      }
+      .ck.on i {
+        background: var(--ink);
+        border-color: var(--ink);
+      }
+      label {
+        display: block;
+        margin: 10px 0 4px;
+        font-weight: 600;
+      }
+      input,
+      textarea,
+      select {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+        width: 100%;
+        background: #fff;
+      }
+      #min {
+        width: 110px;
+      }
+      .q {
+        display: inline-flex;
+        gap: 6px;
+        margin-left: 8px;
+      }
+      .sum {
+        margin-top: 14px;
+        padding: 10px;
+        background: var(--bg);
+        border-radius: 10px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        margin: 8px 0;
+      }
+      .grid > span {
+        text-align: center;
+        font-size: 0.75rem;
+        color: var(--mute);
+      }
+      .cell {
+        padding: 6px 2px;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: 0.9rem;
+      }
+      .cell small {
+        font-size: 0.65rem;
+        color: var(--mute);
+      }
+      .cell.on {
+        background: var(--ambbg);
+        border-color: var(--amb);
+      }
+      #af {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .apps {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .apps li {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+      }
+      .apps li div {
+        flex: 1;
+      }
+      .apps small {
+        display: block;
+        color: var(--mute);
+      }
+      .apps select {
+        width: auto;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid var(--amb);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="w">
+      <header>
+        <h1>Routine Tracker</h1>
+        <div id="acct"></div>
+      </header>
+      <nav id="tabs">
+        <button data-v="today">Today</button
+        ><button data-v="month">Month</button
+        ><button data-v="apps">Applications</button>
+      </nav>
+      <main id="app">Loading…</main>
+    </div>
+    <script type="module">
+      // 1. PASTE YOUR FIREBASE WEB CONFIG HERE (see README). Until then the app runs in local mode.
+      const CFG = {
+        apiKey: "AIzaSyCPU8nVY9JyfqWph4v_qSzGaIS4-0vo8I8",
+        authDomain: "projecttrackme-6135c.firebaseapp.com",
+        projectId: "projecttrackme-6135c",
+        appId: "1:163363850619:web:6f8541568ddd3ac01f15de",
+      };
+
+      const $ = (s) => document.querySelector(s),
+        app = $("#app");
+      const iso = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const par = (s) => {
+        const [a, b, c] = s.split("-");
+        return new Date(+a, b - 1, +c);
+      };
+      const add = (d, n) => {
+        const x = new Date(d);
+        x.setDate(x.getDate() + n);
+        return x;
+      };
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const CK = [
+        ["study", "Study session"],
+        ["walk", "Walk"],
+        ["phone", "Phone out of bed"],
+        ["wake", "Same wake-up time"],
+        ["bed", "In bed by 11 pm"],
+      ];
+      let S = { days: {}, apps: [] },
+        user = null,
+        view = "today",
+        cur = iso(new Date()),
+        mon = new Date(),
+        fb,
+        db,
+        auth,
+        B;
+      const day = (d) =>
+        S.days[d] || {
+          study: 0,
+          walk: 0,
+          phone: 0,
+          wake: 0,
+          bed: 0,
+          min: 0,
+          note: "",
+        };
+
+      const local = {
+        async load() {
+          try {
+            S = JSON.parse(localStorage.getItem("rt:v1")) || S;
+          } catch (e) {}
+          S.days ||= {};
+          S.apps ||= [];
+        },
+        w() {
+          try {
+            localStorage.setItem("rt:v1", JSON.stringify(S));
+          } catch (e) {}
+        },
+        async saveDay() {
+          this.w();
+        },
+        async saveApp() {
+          this.w();
+        },
+        async delApp() {
+          this.w();
+        },
+      };
+      const fire = {
+        async load() {
+          const u = user.uid;
+          S = { days: {}, apps: [] };
+          (await fb.getDocs(fb.collection(db, "users", u, "days"))).forEach(
+            (x) => (S.days[x.id] = x.data()),
+          );
+          (await fb.getDocs(fb.collection(db, "users", u, "apps"))).forEach(
+            (x) => S.apps.push({ ...x.data(), id: x.id }),
+          );
+        },
+        saveDay: (d) =>
+          fb.setDoc(fb.doc(db, "users", user.uid, "days", d), day(d)),
+        saveApp: (a) =>
+          fb.setDoc(fb.doc(db, "users", user.uid, "apps", a.id), a),
+        delApp: (id) => fb.deleteDoc(fb.doc(db, "users", user.uid, "apps", id)),
+      };
+      const ready = !CFG.apiKey.startsWith("PASTE");
+      const persist = async () => {
+        try {
+          await B.saveDay(cur);
+        } catch (e) {
+          alert("Could not save: " + e.message);
+        }
+      };
+
+      function vToday() {
+        const d = day(cur),
+          dt = par(cur),
+          we = dt.getDay() % 6 === 0,
+          ws = add(dt, -((dt.getDay() + 6) % 7));
+        let n = 0,
+          m = 0;
+        for (let i = 0; i < 7; i++) {
+          const x = S.days[iso(add(ws, i))];
+          if (x) {
+            n += x.study ? 1 : 0;
+            m += +x.min || 0;
+          }
+        }
+        const ap = S.apps.filter(
+          (a) => a.date >= iso(ws) && a.date <= iso(add(ws, 6)),
+        ).length;
+        return `<div class="nav"><button data-a="d" data-n="-1" aria-label="Previous day">‹</button><h2>${dt.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</h2><button data-a="d" data-n="1" aria-label="Next day">›</button></div>
+<p class="hint">${we ? "Free weekend day: 4 to 5 hours of study in 50-minute sessions, then 3 or 4 applications. On a WFH duty day: do your duty, then rest." : "9:30 to 10:30 pm study (Mon to Thu JavaScript, Fri CSS or rest). Show 10:30 to 10:50. Lights out at 11."}</p>
+<div class="checks">${CK.map(([k, l]) => `<button class="ck ${d[k] ? "on" : ""}" data-a="ck" data-k="${k}"><i></i>${l}</button>`).join("")}</div>
+<label for="min">Study minutes</label><input id="min" type="number" min="0" step="5" value="${d.min || 0}"><span class="q"><button data-a="m" data-n="20">+20</button><button data-a="m" data-n="45">+45</button><button data-a="m" data-n="60">+60</button></span>
+<label for="note">Note</label><textarea id="note" rows="3" placeholder="What I learned or built">${esc(d.note)}</textarea>
+<div class="sum"><b>This week:</b> ${n} study days, ${m} minutes, ${ap} applications</div>`;
+      }
+      function vMonth() {
+        const y = mon.getFullYear(),
+          mo = mon.getMonth(),
+          off = (new Date(y, mo, 1).getDay() + 6) % 7,
+          len = new Date(y, mo + 1, 0).getDate(),
+          pre = `${y}-${String(mo + 1).padStart(2, "0")}`;
+        let c = "<div></div>".repeat(off),
+          n = 0,
+          m = 0;
+        for (let i = 1; i <= len; i++) {
+          const k = iso(new Date(y, mo, i)),
+            d = S.days[k];
+          if (d) {
+            n += d.study ? 1 : 0;
+            m += +d.min || 0;
+          }
+          c += `<button class="cell ${d && d.study ? "on" : ""}" data-a="go" data-d="${k}"><span>${i}</span>${d && d.min ? `<small>${d.min}m</small>` : ""}</button>`;
+        }
+        const ap = S.apps.filter((a) => a.date.startsWith(pre)).length;
+        return `<div class="nav"><button data-a="mm" data-n="-1" aria-label="Previous month">‹</button><h2>${mon.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><button data-a="mm" data-n="1" aria-label="Next month">›</button></div>
+<div class="grid">${["M", "T", "W", "T", "F", "S", "S"].map((x) => `<span>${x}</span>`).join("")}${c}</div>
+<div class="sum"><b>Month:</b> ${n} study days, ${Math.round(m / 6) / 10} hours, ${ap} applications</div>`;
+      }
+      function vApps() {
+        const o = [
+          "applied",
+          "replied",
+          "interview",
+          "offer",
+          "no reply",
+          "rejected",
+        ];
+        return `<form id="af"><input name="company" placeholder="Company" required><input name="role" placeholder="Role" required><input name="date" type="date" value="${iso(new Date())}" required><input name="where" placeholder="Where I applied"><button class="pri">Add application</button></form>
+<ul class="apps">${
+          [...S.apps]
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map(
+              (a) =>
+                `<li><div><b>${esc(a.company)}</b> ${esc(a.role)}<small>${esc(a.date)} ${esc(a.where)}</small></div><select data-a="st" data-id="${a.id}" aria-label="Status">${o.map((s) => `<option${s === a.status ? " selected" : ""}>${s}</option>`).join("")}</select><button data-a="del" data-id="${a.id}" aria-label="Delete">×</button></li>`,
+            )
+            .join("") || "<li>No applications yet.</li>"
+        }</ul>`;
+      }
+      function render() {
+        $("#acct").innerHTML = ready
+          ? user
+            ? `<button data-a="out">Sign out</button>`
+            : ""
+          : '<span class="warn">Local mode</span>';
+        document
+          .querySelectorAll("#tabs button")
+          .forEach((b) => b.classList.toggle("on", b.dataset.v === view));
+        if (ready && !user) {
+          app.innerHTML =
+            '<p>Sign in to track your routine.</p><button class="pri" data-a="in">Sign in with Google</button>';
+          return;
+        }
+        app.innerHTML = { today: vToday, month: vMonth, apps: vApps }[view]();
+      }
+      document.addEventListener("click", async (e) => {
+        const t = e.target.closest("[data-a],#tabs button");
+        if (!t) return;
+        if (t.dataset.v) {
+          view = t.dataset.v;
+          return render();
+        }
+        const a = t.dataset.a,
+          d = day(cur);
+        if (a === "in") {
+          try {
+            await fb.signInWithPopup(auth, new fb.GoogleAuthProvider());
+          } catch (x) {
+            alert("Sign-in failed: " + x.message);
+          }
+        } else if (a === "out") fb.signOut(auth);
+        else if (a === "d") {
+          cur = iso(add(par(cur), +t.dataset.n));
+          render();
+        } else if (a === "ck") {
+          S.days[cur] = { ...d, [t.dataset.k]: d[t.dataset.k] ? 0 : 1 };
+          await persist();
+          render();
+        } else if (a === "m") {
+          S.days[cur] = { ...d, min: (+d.min || 0) + +t.dataset.n };
+          await persist();
+          render();
+        } else if (a === "go") {
+          cur = t.dataset.d;
+          view = "today";
+          render();
+        } else if (a === "mm") {
+          mon = new Date(mon.getFullYear(), mon.getMonth() + +t.dataset.n, 1);
+          render();
+        } else if (a === "del") {
+          S.apps = S.apps.filter((x) => x.id !== t.dataset.id);
+          await B.delApp(t.dataset.id);
+          render();
+        }
+      });
+      document.addEventListener("change", async (e) => {
+        const t = e.target;
+        if (t.id === "min") {
+          S.days[cur] = { ...day(cur), min: +t.value || 0 };
+          await persist();
+          render();
+        } else if (t.id === "note") {
+          S.days[cur] = { ...day(cur), note: t.value };
+          await persist();
+        } else if (t.dataset.a === "st") {
+          const a = S.apps.find((x) => x.id === t.dataset.id);
+          a.status = t.value;
+          await B.saveApp(a);
+        }
+      });
+      document.addEventListener("submit", async (e) => {
+        if (e.target.id !== "af") return;
+        e.preventDefault();
+        const a = {
+          ...Object.fromEntries(new FormData(e.target)),
+          id: crypto.randomUUID(),
+          status: "applied",
+        };
+        S.apps.push(a);
+        await B.saveApp(a);
+        render();
+      });
+
+      if (ready) {
+        const b = "https://www.gstatic.com/firebasejs/10.12.2/";
+        const [ap, au, fs] = await Promise.all([
+          import(b + "firebase-app.js"),
+          import(b + "firebase-auth.js"),
+          import(b + "firebase-firestore.js"),
+        ]);
+        fb = { ...au, ...fs };
+        const x = ap.initializeApp(CFG);
+        auth = au.getAuth(x);
+        db = fs.getFirestore(x);
+        B = fire;
+        au.onAuthStateChanged(auth, async (u) => {
+          user = u;
+          if (u) await B.load();
+          render();
+        });
+      } else {
+        B = local;
+        await B.load();
+        render();
+      }
+    </script>
+  </body>
+</html>
