@@ -291,6 +291,24 @@
       .l1{background:color-mix(in srgb,var(--acc) 28%,var(--sf2))}.l2{background:color-mix(in srgb,var(--acc) 55%,var(--sf2))}.l3{background:color-mix(in srgb,var(--acc) 80%,var(--sf2))}.l4{background:var(--acc)}
       .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 1px;vertical-align:-2px}
       .coach{border-left:0;background:var(--accbg);border-radius:10px;font-size:.95rem}
+      /* phase 1: Today tab */
+      .av{width:36px;height:36px;border-radius:50%;background:var(--acc);color:var(--pf);display:grid;place-items:center;font-weight:600;font-size:.95rem;flex:none}
+      .hero{position:relative;overflow:hidden;min-height:176px;padding-top:10px}
+      .hero .sc{position:absolute;right:-8px;bottom:0;width:62%;max-width:300px;height:auto;pointer-events:none}
+      .hero .gr{position:relative;z-index:1;max-width:60%;margin:0;font-size:2rem;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+      .hero .tag{position:relative;z-index:1;margin:10px 0 0;font-size:.95rem}
+      .fc{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;margin:0 0 16px;padding:12px 16px;text-align:left;background:var(--accbg);border:0;border-radius:14px;position:relative;z-index:1}
+      .fc:hover{background:var(--accbg);filter:brightness(.98)}
+      .fc .ci{display:grid;place-items:center;width:40px;height:40px;color:var(--acc);flex:none}
+      .fc .tx{flex:1}.fc small{display:block;color:var(--mute);font-size:.8rem;line-height:1.2}.fc b{font-weight:600}
+      .fc>svg{color:var(--mute);flex:none}
+      .tasks{margin:0 0 6px;font-size:1.15rem;font-weight:600}
+      .ck .tl{flex:1}
+      .ck .ti{display:grid;place-items:center;width:36px;height:36px;color:var(--mute);flex:none}
+      .ck .ti.pl{background:var(--accbg);color:var(--acc);border-radius:10px}
+      .ck.on .tl{text-decoration:line-through;text-decoration-color:var(--mute)}
+      @media (prefers-reduced-motion:no-preference){.ck.pulse{animation:pulse 1.2s ease-out}@keyframes pulse{0%,100%{background:none}25%{background:var(--accbg)}}}
+      @media (prefers-reduced-motion:reduce){.ck.pulse{background:var(--accbg)}}
       button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--acc)}
       button:focus-visible,
       input:focus-visible,
@@ -304,8 +322,8 @@
   <body>
     <div class="w">
       <header>
-        <h1><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19l7-7"/></svg>Routine Tracker</h1>
-        <div style="display:flex;gap:6px;align-items:center"><button id="theme" data-a="theme"></button><div id="acct"></div></div>
+        <h1><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27C4 14 12 5 28 4c1 14-7 22-20 22z" fill="currentColor"/><path d="M5 27c5-8 11-14 18-18" fill="none" stroke-width="1.6" stroke-linecap="round" style="stroke:var(--bg)"/></svg>Routine Tracker</h1>
+        <div style="display:flex;gap:6px;align-items:center"><button id="theme" data-a="theme"></button><div id="acct"></div><span id="av" class="av" aria-hidden="true"></span></div>
       </header>
       <nav id="tabs" aria-label="Main"><button data-v="today"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Today</button><button data-v="dash"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Dashboard</button><button data-v="month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Month</button><button data-v="set"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</button><button data-v="apps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg>Applications</button></nav>
       <main id="app">Loading…</main>
@@ -605,6 +623,21 @@
         setTimeout(() => o.remove(), 4200);
         if (!w) document.querySelector(".coach")?.classList.add("shake");
       }
+      const ico = (p) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+      const TI = {
+        study: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
+        walk: '<path d="M3 17v-2c0-1 .7-2 2-2h2l3-5 2.5 2c1 1.5 3 2.5 5.5 2.7 1.7.2 3 1.3 3 3.3v2z"/><path d="M3 20h18M10 8l2 2M12.5 10l1.5 1.5"/>',
+        phone: '<rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M11 16.5h2M3.5 3.5l17 17"/>',
+        wake: '<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M4.5 4.5L2.5 6.5M19.5 4.5l2 2"/>',
+        bed: '<path d="M3 19V6M3 15h18v4M21 15v-3a2 2 0 0 0-2-2h-8v5"/><circle cx="7" cy="11" r="1.6"/>',
+      };
+      const FOC = { study: "Keep up your study routine", walk: "Get your walk in", phone: "Keep your phone out of bed", wake: "Hold your usual wake-up time", bed: "Be in bed on time tonight" };
+      const SCENE = '<svg class="sc" viewBox="0 0 260 170" aria-hidden="true"><defs><path id="tr" d="M0-46L10-28H5L14-12H7L16 0H-16L-7-12H-14L-5-28H-10z"/></defs><circle cx="172" cy="42" r="22" style="fill:var(--amb);opacity:.35"/><path d="M50 170L128 58l34 44 34-34 64 82v20z" style="fill:var(--acc);opacity:.25"/><path d="M118 170l72-86 34 40 36-26v72z" style="fill:var(--acc);opacity:.42"/><g style="fill:var(--acc)"><use href="#tr" transform="translate(188 170) scale(.9)" opacity=".75"/><use href="#tr" transform="translate(214 170) scale(1.3)"/><use href="#tr" transform="translate(240 170) scale(1)" opacity=".85"/><use href="#tr" transform="translate(262 170) scale(1.4)"/></g></svg>';
+      function hero(d) {
+        const h = new Date().getHours(), nm = user?.displayName ? ", " + esc(user.displayName.split(" ")[0]) : "", nx = CK.find(([k]) => !d[k]);
+        return `<section class="hero">${SCENE}<p class="gr">${h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"}${nm}!</p><p class="tag hint">Small steps. Big changes.</p></section>
+<button class="fc" data-a="foc"><span class="ci">${ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}</span><span class="tx"><small>Today's Focus</small><b>${nx ? FOC[nx[0]] : "All habits done. Review your day"}</b></span>${ico('<path d="M9 6l6 6-6 6"/>')}</button>`;
+      }
       function vToday() {
         const d = day(cur),
           dt = par(cur),
@@ -622,9 +655,9 @@
         const ap = S.apps.filter(
           (a) => a.date >= iso(ws) && a.date <= iso(add(ws, 6)),
         ).length;
-        return `${cur === iso(new Date()) ? `<p class="greet">${new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 18 ? "Good afternoon" : "Good evening"}${user?.displayName ? ", " + esc(user.displayName.split(" ")[0]) : ""}</p>` : ""}<div class="nav"><button data-a="d" data-n="-1" aria-label="Previous day">‹</button><h2>${dt.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</h2><button data-a="d" data-n="1" aria-label="Next day">›</button></div>
+        return `${cur === iso(new Date()) ? hero(d) : ""}<div class="nav"><button data-a="d" data-n="-1" aria-label="Previous day">‹</button><h2>${dt.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</h2><button data-a="d" data-n="1" aria-label="Next day">›</button></div>
+<h3 class="tasks">Your Tasks</h3><div class="checks">${CK.map(([k, l]) => `<button class="ck ${d[k] ? "on" : ""}" data-a="ck" data-k="${k}" aria-pressed="${d[k] ? "true" : "false"}"><i></i><span class="tl">${l}</span><span class="ti${k === "study" ? " pl" : ""}">${ico(TI[k])}</span></button>`).join("")}</div>
 ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute sessions, then 3 or 4 applications. On a WFH duty day: do your duty, then rest.</p>' : `<label for="homeat" style="margin-top:0">Got home at</label><input id="homeat" type="time" value="${d.homeAt || ""}"><p class="hint" style="margin:4px 0 8px">Leave it empty to use your usual (${t12(mins(S.set.home))}).</p>${schedHtml(d, dt.getDay())}`}
-<div class="checks">${CK.map(([k, l]) => `<button class="ck ${d[k] ? "on" : ""}" data-a="ck" data-k="${k}"><i></i>${l}</button>`).join("")}</div>
 <label for="min">Study time today (minutes)</label><input id="min" type="number" min="0" step="5" value="${d.min || 0}"><span class="q"><button data-a="m" data-n="20">+20</button><button data-a="m" data-n="45">+45</button><button data-a="m" data-n="60">+60</button></span><p class="hint" style="margin:4px 0 0">The number is today's total. The quick buttons add to it.</p>
 <label for="steps">Steps</label><input id="steps" type="number" min="0" step="500" inputmode="numeric" value="${d.steps || ""}" placeholder="0"> <span class="hint">${(+d.steps || 0) >= GOALS.steps ? "Goal reached." : `${(GOALS.steps - (+d.steps || 0)).toLocaleString()} to go for ${GOALS.steps.toLocaleString()}.`}</span>
 <label for="wakeat">Wake-up time</label><input id="wakeat" type="time" value="${d.wakeAt || ""}"> <span class="hint">${usualWake(cur) == null ? "Log a few mornings to set your usual." : "Your usual: " + hm(usualWake(cur))}</span>
@@ -682,6 +715,7 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
         GOALS.steps = S.set.steps;
         CK[4][1] = "In bed by " + t12(mins(S.set.out));
         paintTheme();
+        $("#av").textContent = ((user?.displayName || "H").trim()[0] || "H").toUpperCase();
         $("#acct").innerHTML = ready
           ? user
             ? `<button data-a="out">Sign out</button>`
@@ -708,6 +742,10 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
           d = day(cur);
         if (a === "theme") setTheme();
         else if (a === "rs") { S.set = { ...DEF }; await B.saveSet(); render(); }
+        else if (a === "foc") {
+          const el = document.querySelector(".ck:not(.on)") || document.querySelector('[data-a="end"]');
+          if (el) { el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.focus({ preventScroll: true }); el.classList.add("pulse"); setTimeout(() => el.classList.remove("pulse"), 1300); }
+        }
         else if (a === "end") await coach();
         else if (a === "fx") fx(moodOf(day(cur)));
         else if (a === "nr") {
