@@ -309,6 +309,28 @@
       .ck.on .tl{text-decoration:line-through;text-decoration-color:var(--mute)}
       @media (prefers-reduced-motion:no-preference){.ck.pulse{animation:pulse 1.2s ease-out}@keyframes pulse{0%,100%{background:none}25%{background:var(--accbg)}}}
       @media (prefers-reduced-motion:reduce){.ck.pulse{background:var(--accbg)}}
+      /* phase 2: Month tab */
+      :root{--deep:#244433}
+      @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--deep:#86b093}}
+      :root[data-theme="dark"]{--deep:#86b093}
+      .mnav{margin:4px 0 16px}.mnav button{width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:var(--sf2);display:grid;place-items:center}
+      .mnav h2{font-size:1.5rem;font-weight:600;letter-spacing:-.01em}
+      .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:0 0 16px}
+      .mg .wd{text-align:center;font-size:.85rem;color:var(--mute);padding:4px 0}
+      .mg .cell{aspect-ratio:1;min-height:0;padding:0;gap:2px;justify-content:center;align-items:center;border-radius:12px;font-size:.95rem;background:color-mix(in srgb,var(--sf2) 55%,transparent)}
+      .mg .cell.out{color:var(--mute);opacity:.45}
+      .mg .cell.on::after{content:none}
+      .mg .cell span{background:none;width:auto;height:auto;border-radius:0;display:block;line-height:1.2}
+      .mg .cell small{font-size:.58rem;line-height:1}
+      .dt{display:block;width:6px;height:6px;border-radius:50%}.dt.full{background:var(--acc)}.dt.part{background:color-mix(in srgb,var(--acc) 40%,var(--sf2))}
+      .mg .cell.today{background:var(--deep);color:var(--pf);border-radius:50%}.mg .cell.today small{color:var(--pf);opacity:.8}
+      .mg .cell.today .dt.full{background:#a8d5b5}.mg .cell.today .dt.part{background:#a8d5b5;opacity:.5}
+      .mg .cell.today.sel{box-shadow:none}
+      .msum{display:flex;align-items:center;gap:14px;padding:16px;background:var(--accbg);border-radius:14px}
+      .msum .ci{color:var(--acc);flex:none;display:grid;place-items:center}.msum b{display:block;font-weight:600}.msum span{font-size:.9rem;color:var(--mute)}
+      .lgd{margin-top:16px}.lgd b{display:block;margin-bottom:8px}
+      .lgd div{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px;background:var(--sf2);border-radius:12px;font-size:.85rem;color:var(--mute)}
+      .lgd span{display:inline-flex;align-items:center;gap:6px}.lgd .dt.no{border:1.5px solid var(--mute);width:9px;height:9px}.lgd .dt.full,.lgd .dt.part{width:9px;height:9px}
       button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--acc)}
       button:focus-visible,
       input:focus-visible,
@@ -670,23 +692,28 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
           mo = mon.getMonth(),
           off = (new Date(y, mo, 1).getDay() + 6) % 7,
           len = new Date(y, mo + 1, 0).getDate(),
-          pre = `${y}-${String(mo + 1).padStart(2, "0")}`;
-        let c = "<div></div>".repeat(off),
+          pre = `${y}-${String(mo + 1).padStart(2, "0")}`,
+          part = (d) => !!d && !stu(d) && (CK.some(([k]) => d[k]) || +d.steps > 0 || !!(d.note || "").trim());
+        let c = "",
           n = 0,
           m = 0;
+        for (let i = 0; i < off; i++) c += `<span class="cell out" aria-hidden="true">${new Date(y, mo, 1 - off + i).getDate()}</span>`;
         for (let i = 1; i <= len; i++) {
           const k = iso(new Date(y, mo, i)),
-            d = S.days[k];
+            d = S.days[k],
+            s = stu(d) ? "full" : part(d) ? "part" : "";
           if (d) {
             n += d.study ? 1 : 0;
             m += +d.min || 0;
           }
-          c += `<button class="cell ${stu(d) ? "on" : ""} ${k === iso(new Date()) ? "today" : ""} ${k === cur ? "sel" : ""}" data-a="go" data-d="${k}" aria-label="${k}${stu(d) ? ", studied" : ""}"><span>${i}</span>${d && d.min ? `<small>${d.min}m</small>` : ""}</button>`;
+          c += `<button class="cell ${stu(d) ? "on" : ""} ${k === iso(new Date()) ? "today" : ""} ${k === cur ? "sel" : ""}" data-a="go" data-d="${k}" aria-label="${k}${s === "full" ? ", studied" : s ? ", partial activity" : ""}"><span>${i}</span><i class="dt ${s}"></i>${d && d.min ? `<small>${d.min}m</small>` : ""}</button>`;
         }
+        for (let i = 1; i <= (7 - ((off + len) % 7)) % 7; i++) c += `<span class="cell out" aria-hidden="true">${i}</span>`;
         const ap = S.apps.filter((a) => a.date.startsWith(pre)).length;
-        return `<div class="nav"><button data-a="mm" data-n="-1" aria-label="Previous month">‹</button><h2>${mon.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><button data-a="mm" data-n="1" aria-label="Next month">›</button></div>
-<div class="grid">${["M", "T", "W", "T", "F", "S", "S"].map((x) => `<span>${x}</span>`).join("")}${c}</div>
-<div class="sum"><b>This month:</b> ${n} study days, ${Math.round(m / 6) / 10} hours, ${ap} applications</div><p class="hint" style="margin-top:8px">A dot marks a day you studied. The filled circle is today.</p>`;
+        return `<div class="nav mnav"><button data-a="mm" data-n="-1" aria-label="Previous month">${ico('<path d="M15 6l-6 6 6 6"/>')}</button><h2>${mon.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><button data-a="mm" data-n="1" aria-label="Next month">${ico('<path d="M9 6l6 6-6 6"/>')}</button></div>
+<div class="mg">${DW.map((x) => `<span class="wd">${x}</span>`).join("")}${c}</div>
+<div class="msum"><span class="ci">${ico('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')}</span><div><b>Month Summary</b><span>${n} study days \u2022 ${Math.round(m / 6) / 10} hours \u2022 ${ap} applications</span></div></div>
+<div class="lgd"><b>Legend</b><div><span><i class="dt full"></i>Study Day</span><span><i class="dt part"></i>Partial Day</span><span><i class="dt no"></i>No Activity</span></div></div>`;
       }
       function vApps() {
         const fh = flash;
