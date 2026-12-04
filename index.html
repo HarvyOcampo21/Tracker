@@ -391,11 +391,12 @@
     </div>
     <script type="module">
       import { login, handleRedirect, getToken } from "./spotify.js";
+      import { initPlayer } from "./player.js";
       const spBtn = document.getElementById("spConnect");
       spBtn.addEventListener("click", login);
       handleRedirect()
         .then(getToken)
-        .then((token) => { if (token) spBtn.textContent = "Spotify connected ✓"; })
+        .then((token) => { if (token) initPlayer(document.getElementById("player")); })
         .catch((err) => console.error("Spotify:", err.message));
 
       // 1. PASTE YOUR FIREBASE WEB CONFIG HERE (see README). Until then the app runs in local mode.
