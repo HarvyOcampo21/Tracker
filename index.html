@@ -339,6 +339,26 @@
         outline: 3px solid var(--amb);
         outline-offset: 2px;
       }
+
+      /* dashboard tab, matches design */
+      .d-seg{display:flex;gap:8px;margin:4px 0 16px}.d-seg button{flex:1;min-height:40px;padding:0 8px;border:0;border-radius:20px;background:var(--sf2);color:var(--mute);font-size:.9rem}.d-seg button.on{background:var(--deep);color:var(--pf);font-weight:600}
+      .d-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .d-card{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;min-width:0}
+      .d-ic{display:block;width:30px;height:30px;color:var(--acc);margin-bottom:6px}.d-ic svg{width:30px;height:30px}
+      .d-big{font-size:2rem;font-weight:600;letter-spacing:-.02em;line-height:1.15}.d-lb{font-size:.9rem;color:var(--ink)}
+      .d-dl{display:flex;align-items:center;gap:2px;font-size:.85rem;color:var(--good);margin:2px 0 6px}.d-dl.dn{color:var(--bad)}.d-dl svg{width:14px;height:14px}
+      .d-sp{width:100%;height:44px;margin-top:auto}.d-mb{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:auto}.d-mb i{flex:1;border-radius:2px;min-height:4px;background:color-mix(in srgb,var(--acc) 55%,var(--sf))}.d-mb i.hi{background:var(--acc)}
+      .d-h{font-size:1.2rem;font-weight:600;margin:20px 0 10px}
+      .d-chart{display:grid;grid-template-columns:34px 1fr;gap:6px;padding:26px 14px 12px 12px}
+      .d-y{display:flex;flex-direction:column;justify-content:space-between;height:150px;font-size:.7rem;color:var(--mute);text-align:right;margin-top:-6px}
+      .d-plot{position:relative;height:150px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+      .d-bars{position:absolute;inset:0;display:flex;align-items:flex-end;gap:10px;padding:0 4px}.d-bars>div{flex:1;position:relative;border-radius:4px 4px 0 0;min-height:2px}
+      .d-bars .b1{background:color-mix(in srgb,var(--acc) 45%,var(--sf))}.d-bars .b2{background:color-mix(in srgb,var(--acc) 70%,var(--sf))}.d-bars .b3{background:var(--acc)}.d-bars .b4{background:var(--deep)}
+      .d-bars b{position:absolute;left:50%;top:-24px;transform:translateX(-50%);background:var(--deep);color:var(--pf);font-size:.7rem;font-weight:600;padding:2px 7px;border-radius:6px}
+      .d-x{grid-column:2;display:grid;grid-template-columns:repeat(7,1fr);font-size:.72rem;color:var(--mute);text-align:center}
+      .d-st{display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;margin-top:12px;background:var(--accbg);border-radius:16px;padding:14px}.d-st hr{border:0;width:1px;height:36px;background:var(--line);margin:0}
+      .d-st>div{display:flex;align-items:center;gap:10px;justify-content:center}.d-st svg{width:30px;height:30px;flex:none}.d-st b{display:block;font-size:1.3rem;font-weight:600;line-height:1.1}.d-st span{font-size:.75rem;color:var(--mute)}
+      .d-q{position:relative;overflow:hidden;margin-top:12px;min-height:64px;display:flex;align-items:center;gap:10px;padding:14px 100px 14px 16px;background:var(--accbg);border-radius:16px;font-weight:500}.d-q>svg.lf{position:absolute;right:0;bottom:0;width:110px;height:100%}.d-q .qm{font-size:1.6rem;line-height:1;font-weight:700;align-self:flex-start}
     </style>
   </head>
   <body>
@@ -495,51 +515,34 @@
       }
       sysDark.addEventListener("change", paintTheme);
 
+      let dr = "week";
       function vDash() {
-        const now = new Date(), tk = iso(now), ix = (now.getDay() + 6) % 7, ws = iso(add(now, -ix)), ks = Object.keys(S.days).sort(), f = ks[0];
-        if (!f && !S.apps.length) return '<p class="hint">Nothing to analyze yet. Log a day on Today and this page fills in.</p>';
-        const y = iso(add(now, -1)), cl = (a) => (f && a < f ? f : a);
-        const w30 = f ? rk(cl(iso(add(now, -30))), y) : [], l7 = f ? rk(cl(iso(add(now, -7))), y) : [];
-        const wk = rk(ws, iso(add(now, 6 - ix))), has = (k) => (S.days[k]?.note || "").trim();
-        const v = (k, h) => (h === "study" ? stu(S.days[k]) : h === "steps" ? (+S.days[k]?.steps || 0) >= GOALS.steps : !!S.days[k]?.[h]), mn = (k) => +S.days[k]?.min || 0;
-        const wm = wk.filter((k) => k <= tk).reduce((s, k) => s + mn(k), 0), wy = wk.filter((k) => k < tk).reduce((s, k) => s + mn(k), 0);
-        const pace = (GOALS.week * (ix + 1)) / 7;
-        let run = 0, best = 0, last = "";
-        if (f) for (const k of rk(f, tk)) { if (stu(S.days[k])) { run++; best = Math.max(best, run); last = k; } else if (k !== tk) run = 0; }
-        const wa = S.apps.filter((a) => a.date >= wk[0] && a.date <= wk[6]).length;
-        const stale = S.apps.filter((a) => (a.status || "applied") === "applied" && a.date <= iso(add(now, -GOALS.stale)));
-        const bed = l7.filter((k) => v(k, "bed")).length, nn = l7.filter((k) => stu(S.days[k]) && !has(k)).length;
-        const gap = last ? dd(last, tk) : f ? dd(f, tk) : 0, fl = [];
-        if (f && gap >= 2) fl.push(["bad", last ? `No study logged for ${gap} days. Last session was ${par(last).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.` : "No study session logged yet."]);
-        if (f && ix > 0 && wy < (GOALS.week * ix) / 7 - 30) fl.push(["warn", `Study is ${fm((GOALS.week * ix) / 7 - wy)} behind the weekly pace.`]);
-        if (wa + 1 < (GOALS.apps * ix) / 7) fl.push(["warn", `${wa} of ${GOALS.apps} weekly applications sent, and the week is ${ix} days in.`]);
-        if (stale.length) fl.push(["warn", `${stale.length} application${stale.length > 1 ? "s have" : " has"} waited ${GOALS.stale}+ days with no update.`]);
-        if (l7.length >= 4 && bed / l7.length < 0.5) fl.push(["warn", `Lights out on time on only ${bed} of the last ${l7.length} nights.`]);
-        const sh = l7.filter((k) => v(k, "steps")).length;
-        if (l7.length >= 4 && sh / l7.length < 0.5) fl.push(["warn", `Hit ${GOALS.steps.toLocaleString()} steps on only ${sh} of the last ${l7.length} days.`]);
-        if (nn >= 3) fl.push(["warn", `${nn} recent study days have no note. The note is what you review later.`]);
-        if (!fl.length) fl.push(["good", run > 1 ? `Nothing slipping. ${run}-day study streak.` : "Nothing slipping this week."]);
-        const dot = (k, h, i, l) => { const s = k > tk ? "fut" : v(k, h) ? "ok" : k === tk ? "now" : "miss"; return `<button class="dotb" data-a="go" data-d="${k}" aria-label="${l}, ${DW[i]}: ${{ fut: "upcoming", ok: "done", now: "not yet", miss: "missed" }[s]}"><span class="dot ${s}"></span></button>`; };
-        const stats = `<div class="stats"><div><b>${fm(wm)}</b><span>of ${fm(GOALS.week)} study goal</span></div><div><b>${wk.filter((k) => k <= tk && stu(S.days[k])).length}</b><span>study days this week</span></div><div><b>${wa} / ${GOALS.apps}</b><span>applications sent</span></div></div>`;
-        const mx = Math.max(60, ...wk.map(mn));
-        const led = `<div class="scroll"><table class="led"><thead><tr><th></th>${DW.map((x, i) => `<th scope="col"${wk[i] === tk ? ' class="td"' : ""}>${x}</th>`).join("")}</tr></thead><tbody>${[...CK, ["steps", "10k steps"]].map(([h, l]) => `<tr><th scope="row">${l}</th>${wk.map((k, i) => `<td>${dot(k, h, i, l)}</td>`).join("")}</tr>`).join("")}<tr><th scope="row">Study minutes</th>${wk.map((k) => `<td><div class="mb" title="${mn(k)} min"><i style="height:${pc(mn(k), mx)}%"></i></div></td>`).join("")}</tr></tbody></table></div><p class="hint" style="margin-top:8px">Filled dot: done. Outline: missed. Dashed: today. Small dot: upcoming.</p>`;
-        const row = (l, c, t, n) => `<div class="hr"><span>${l}</span><div class="trk"><i style="width:${pc(c, t)}%"></i></div><span class="n">${n}</span></div>`;
-        const hb = w30.map ? [...CK, ["steps", "10k steps"]].map(([h, l]) => { const c = w30.filter((k) => v(k, h)).length; return row(l, c, w30.length, `${c}/${w30.length}`); }).join("") : "";
-        const hs = add(par(ws), -84); let hr = "", tm = 0, td = 0;
-        for (let r = 0; r < 7; r++) { hr += `<span class="gl">${"MTWTFSS"[r]}</span>`; for (let c = 0; c < 13; c++) { const k = iso(add(hs, c * 7 + r)), m = k > tk ? -1 : mn(k); if (m > 0) { tm += m; td++; } hr += m < 0 ? "<i></i>" : `<button class="hc l${m <= 0 ? 0 : m < 45 ? 1 : m < 90 ? 2 : m < 180 ? 3 : 4}" data-a="go" data-d="${k}" aria-label="${k}: ${m} minutes"></button>`; } }
-        const n = S.apps.length, st = (s) => S.apps.filter((a) => (a.status || "applied") === s).length, rs = S.apps.filter((a) => RESP.includes(a.status)).length;
-        const fr = [["Sent", n], ["Heard back", rs], ["Interview", st("interview") + st("offer")], ["Offer", st("offer")]].map(([l, c]) => row(l, c, n, `${c} (${pc(c, n)}%)`)).join("");
-        const sc = {}; S.apps.forEach((a) => { const w = (a.where || "").trim(), k = w.toLowerCase() || "-", o = sc[k] || (sc[k] = { w: w || "Not recorded", n: 0, r: 0 }); o.n++; if (RESP.includes(a.status)) o.r++; });
-        const sr = Object.values(sc).sort((a, b) => b.n - a.n).slice(0, 5).map((o) => row(esc(o.w), o.r, o.n, `${o.r} of ${o.n}`)).join("");
-        const sl = stale.slice(0, 4).map((a) => `<li><div><b>${esc(a.company)}</b> ${esc(a.role)}<small>${dd(a.date, tk)} days waiting</small></div><button data-a="nr" data-id="${a.id}">Mark no reply</button></li>`).join("");
-        const s30 = w30.filter((k) => stu(S.days[k])), nd = s30.filter(has).length;
-        const rn = ks.filter(has).slice(-3).reverse().map((k) => `<li><button class="lk" data-a="go" data-d="${k}">${par(k).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</button> ${esc(has(k).slice(0, 150))}</li>`).join("");
-        return `${stats}<section class="sec"><h3>Needs attention</h3><ul class="flags">${fl.map(([t, x]) => `<li class="${t}">${esc(x)}</li>`).join("")}</ul></section>
-<section class="sec"><h3>This week</h3>${led}<div class="prog"><i class="${wm >= pace ? "ok" : ""}" style="width:${Math.min(100, pc(wm, GOALS.week))}%"></i><b style="left:${Math.min(100, pc(pace, GOALS.week))}%"></b></div><p class="hint">${fm(wm)} / ${fm(GOALS.week)}. The vertical tick is where you should be by tonight (${fm(pace)}).</p></section>
-<section class="sec"><h3>Habits, last ${w30.length} days</h3>${hb || '<p class="hint">Needs at least one finished day.</p>'}<p class="hint">Study streak: ${run} day${run === 1 ? "" : "s"}. Best: ${best}. Average steps: ${w30.length ? Math.round(w30.reduce((t, k) => t + (+S.days[k]?.steps || 0), 0) / w30.length).toLocaleString() : 0} a day, goal ${GOALS.steps.toLocaleString()}.</p></section>
-<section class="sec"><h3>Study, last 13 weeks</h3><div class="heat">${hr}</div><p class="hint">${td} study days, ${fm(tm)} total. Less <span class="lg"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span> more. Tap a day to open it.</p></section>
-<section class="sec"><h3>Applications</h3>${n ? `${fr}<p class="hint">${GOALS.apps - wa > 0 ? `${GOALS.apps - wa} more to hit this week's goal.` : "Weekly goal reached."}</p><h3 style="margin-top:16px">Responses by source</h3>${sr}${n < 15 ? '<p class="hint">Small sample so far. Treat this as a hint, not a verdict.</p>' : ""}${sl ? `<h3 style="margin-top:16px">Waiting ${GOALS.stale}+ days</h3><ul class="apps">${sl}</ul>` : ""}` : '<p class="hint">No applications yet. Your pipeline appears here once you add one.</p><button data-a="tab" data-v="apps">Add an application</button>'}</section>
-<section class="sec"><h3>What you learned</h3><p class="hint" style="margin:0">Notes on ${nd} of ${s30.length} study days in the last 30.</p>${rn ? `<ul class="nl">${rn}</ul>` : '<p class="hint">No notes yet. One line a day about what you learned is enough.</p><button data-a="tab" data-v="today">Write today\'s note</button>'}</section>`;
+        const now = new Date(), tk = iso(now), ix = (now.getDay() + 6) % 7, f = Object.keys(S.days).sort()[0], ws = iso(add(now, -ix)), wk = rk(ws, iso(add(now, 6 - ix)));
+        const hp = (k) => (CK.filter(([h]) => S.days[k]?.[h]).length / CK.length) * 100, mn = (k) => +S.days[k]?.min || 0;
+        const ok = (a) => a.filter((k) => f && k >= f), avg = (a) => (a.length ? Math.round(a.reduce((t, k) => t + hp(k), 0) / a.length) : 0), sm = (a) => a.reduce((t, k) => t + mn(k), 0);
+        let cu, pv, dc, dp;
+        if (dr === "week") { cu = rk(ws, tk); pv = rk(iso(add(par(ws), -7)), iso(add(par(ws), -1))).slice(0, cu.length); }
+        else if (dr === "month") { cu = rk(iso(new Date(now.getFullYear(), now.getMonth(), 1)), tk); pv = rk(iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), iso(new Date(now.getFullYear(), now.getMonth(), 0))).slice(0, cu.length); }
+        else { cu = f ? rk(f, tk) : []; }
+        if (dr === "all") { dc = ok(rk(iso(add(now, -29)), tk)); dp = ok(rk(iso(add(now, -59)), iso(add(now, -30)))); } else { dc = ok(cu); dp = ok(pv); }
+        cu = ok(cu);
+        const dH = avg(dc) - avg(dp), dM = sm(dc) - sm(dp);
+        const arr = (v, t) => `<span class="d-dl ${v < 0 ? "dn" : ""}">${ic(v < 0 ? '<path d="M12 5v14M6 13l6 6 6-6"/>' : '<path d="M12 19V5M6 11l6-6 6 6"/>')}${t}</span>`;
+        const ser = cu.slice(-30).map(hp); while (ser.length < 2) ser.unshift(ser[0] || 0);
+        const pt = ser.map((v, i) => [(i / (ser.length - 1)) * 100, 36 - (v / 100) * 32]), ln = pt.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+        const l7 = dr === "week" ? wk : rk(iso(add(now, -6)), tk), mx = Math.max(1, ...l7.map(mn));
+        const bars = wk.map((k) => { const v = k > tk ? 0 : Math.round(hp(k)); return `<div class="b${v >= 90 ? 4 : v >= 70 ? 3 : v >= 40 ? 2 : 1}" style="height:${v}%">${k === tk ? `<b>${v}%</b>` : ""}</div>`; }).join("");
+        let st = 0, k = stu(S.days[tk]) ? tk : iso(add(now, -1));
+        for (; stu(S.days[k]); k = iso(add(par(k), -1))) st++;
+        const tot = Object.values(S.days).filter(stu).length;
+        const lf = '<svg class="lf" viewBox="0 0 110 64" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><path d="M110 64C104 40 90 22 66 16c-2 26 14 44 44 48z" style="fill:var(--acc);opacity:.75"/><path d="M96 64C94 44 82 30 62 28c0 20 12 34 34 36z" style="fill:var(--deep);opacity:.55"/><path d="M78 64C70 50 58 44 42 46c4 12 16 20 36 18z" style="fill:var(--acc);opacity:.4"/><path d="M110 64C96 42 82 28 66 16" fill="none" stroke-width="1.2" style="stroke:var(--bg)"/></svg>';
+        return `<div class="d-seg">${[["week", "This Week"], ["month", "This Month"], ["all", "All Time"]].map(([r, l]) => `<button class="${dr === r ? "on" : ""}" data-a="dr" data-r="${r}" aria-pressed="${dr === r}">${l}</button>`).join("")}</div>
+<div class="d-two"><div class="d-card"><span class="d-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="var(--pf)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b class="d-big">${avg(cu)}%</b><span class="d-lb">Habit Consistency</span>${arr(dH, Math.abs(dH) + "%")}<svg class="d-sp" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".35"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><path d="${ln} L100 40 L0 40Z" fill="url(#dg)"/><path d="${ln}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>
+<div class="d-card"><span class="d-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6.5V12l3.5 2"/></svg></span><b class="d-big">${fm(sm(cu)).replace(/^(\d+)h (\d+)m$/, "$1h $2m")}</b><span class="d-lb">Study Time</span>${arr(dM, fm(Math.abs(dM)))}<div class="d-mb" aria-hidden="true">${l7.map((k) => `<i class="${mn(k) === mx && mx > 1 ? "hi" : ""}" style="height:${Math.max(10, pc(mn(k), mx))}%"></i>`).join("")}</div></div></div>
+<h3 class="d-h">Weekly Progress</h3>
+<div class="d-card d-chart"><div class="d-y"><span>100%</span><span>50%</span><span>0%</span></div><div class="d-plot"><div class="d-bars">${bars}</div></div><div class="d-x">${DW.map((x) => `<span>${x}</span>`).join("")}</div></div>
+<div class="d-st"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-2 2-5 1-9z" fill="#e8742e"/><path d="M12 21a3 3 0 0 1-3-3c0-2 2-3 3-5 1 2 3 3 3 5a3 3 0 0 1-3 3z" fill="#f6b14a"/></svg><p style="margin:0"><b>${st} day${st === 1 ? "" : "s"}</b><span>Current Streak</span></p></div><hr><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#e0a52f"/><path d="M7 5H3c0 4 2 6 4.5 6.3M17 5h4c0 4-2 6-4.5 6.3" fill="none" stroke="#e0a52f" stroke-width="1.6"/><path d="M12 14v4M8 21h8M9 18h6v3H9z" fill="#c98a1b" stroke="#c98a1b" stroke-width="1.2" stroke-linejoin="round"/></svg><p style="margin:0"><b>${tot}</b><span>Total Study Days</span></p></div></div>
+<div class="d-q"><span class="qm" aria-hidden="true">\u201C</span><span>Consistency beats perfection.</span>${lf}</div>`;
       }
       const mins = (w) => +w.slice(0, 2) * 60 + +w.slice(3, 5);
       const hm = (n) => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
@@ -773,6 +776,7 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
           const el = document.querySelector(".ck:not(.on)") || document.querySelector('[data-a="end"]');
           if (el) { el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.focus({ preventScroll: true }); el.classList.add("pulse"); setTimeout(() => el.classList.remove("pulse"), 1300); }
         }
+        else if (a === "dr") { dr = t.dataset.r; render(); }
         else if (a === "end") await coach();
         else if (a === "fx") fx(moodOf(day(cur)));
         else if (a === "nr") {
