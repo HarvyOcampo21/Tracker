@@ -359,6 +359,24 @@
       .d-st{display:grid;grid-template-columns:1fr 1px 1fr;align-items:center;margin-top:12px;background:var(--accbg);border-radius:16px;padding:14px}.d-st hr{border:0;width:1px;height:36px;background:var(--line);margin:0}
       .d-st>div{display:flex;align-items:center;gap:10px;justify-content:center}.d-st svg{width:30px;height:30px;flex:none}.d-st b{display:block;font-size:1.3rem;font-weight:600;line-height:1.1}.d-st span{font-size:.75rem;color:var(--mute)}
       .d-q{position:relative;overflow:hidden;margin-top:12px;min-height:64px;display:flex;align-items:center;gap:10px;padding:14px 100px 14px 16px;background:var(--accbg);border-radius:16px;font-weight:500}.d-q>svg.lf{position:absolute;right:0;bottom:0;width:110px;height:100%}.d-q .qm{font-size:1.6rem;line-height:1;font-weight:700;align-self:flex-start}
+
+      /* applications tab, matches design */
+      .a-seg{display:flex;padding:3px;gap:3px;background:var(--sf2);border-radius:12px;margin:4px 0 16px}.a-seg button{flex:1;min-height:38px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:.9rem}.a-seg button.on{background:var(--deep);color:var(--pf);font-weight:600}
+      #af label{margin:12px 0 4px;font-size:.88rem;font-weight:600}#af input,#af select{background:var(--sf);border:1px solid var(--line);border-radius:10px;min-height:42px}#af input::placeholder{color:var(--mute)}
+      .a-sel{position:relative}.a-sel select{appearance:none;-webkit-appearance:none;color:var(--mute);padding-right:34px}.a-sel select.v{color:var(--ink)}.a-sel>svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--ink)}
+      .a-dt{position:relative;display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;background:var(--sf);border:1px solid var(--line);border-radius:10px;cursor:pointer}.a-dt>svg{color:var(--ink);flex:none}.a-dt input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+      #af .pri.a-add{width:100%;margin-top:16px;background:var(--deep);border-color:var(--deep);color:var(--pf)}
+      .a-hd{display:flex;justify-content:space-between;align-items:center;margin:22px 0 8px}.a-hd h3{margin:0;font-size:1rem;font-weight:600}.a-hd button{min-height:32px;padding:0;border:0;background:none;font-size:.82rem;font-weight:600;display:flex;align-items:center;gap:2px}.a-hd button:hover{background:none}.a-hd svg{width:14px;height:14px}
+      .al{list-style:none;margin:0;padding:0;display:grid;gap:8px}.al li{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--sf);border:1px solid var(--line);border-radius:14px}
+      .al .lg2{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--accbg);color:var(--acc);font-weight:700}.al .lg2 svg{width:24px;height:24px}
+      .al .tx{flex:1;min-width:0}.al .tx b{display:block;line-height:1.2}.al .tx small{display:block;color:var(--mute);font-size:.78rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .al select{appearance:none;-webkit-appearance:none;width:auto;min-height:26px;padding:0 12px;border:0;border-radius:14px;font-size:.75rem;font-weight:600;background:color-mix(in srgb,var(--acc) 28%,var(--sf));color:var(--deep);text-align:center;cursor:pointer}
+      .al select.st-rejected{background:color-mix(in srgb,var(--bad) 22%,var(--sf));color:var(--bad)}.al select.st-no\ reply{background:var(--sf2);color:var(--mute)}.al select.st-interview,.al select.st-offer{background:var(--deep);color:var(--pf)}
+      .al .dd{font-size:.78rem;color:var(--mute);background:var(--sf2);border-radius:8px;padding:2px 8px;white-space:nowrap}
+      .sw{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;font-weight:600}
+      .sw input{appearance:none;-webkit-appearance:none;width:46px;min-height:26px;height:26px;padding:0;border:0;border-radius:13px;background:var(--sf2);position:relative;flex:none;cursor:pointer}
+      .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mute);transition:left .15s}
+      .sw input:checked{background:var(--acc)}.sw input:checked::after{left:23px;background:var(--pf)}
     </style>
   </head>
   <body>
@@ -489,7 +507,7 @@
         }
       };
 
-      const DEF = { home: "20:30", walk: 30, buffer: 60, study: 60, show: 20, out: "23:00", steps: 10000 };
+      const DEF = { home: "20:30", walk: 30, buffer: 60, study: 60, show: 20, out: "23:00", steps: 10000, ai: true };
       const GOALS = { week: 480, apps: 4, stale: 14, steps: 10000 }; // weekly study minutes, weekly applications, days before a follow-up
       const DW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], RESP = ["replied", "interview", "offer", "rejected"];
       const fm = (m) => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`; };
@@ -573,6 +591,7 @@
         const P = S.set, row = (k) => { const [l, a, b, st] = SL[k], v = k === "home" || k === "out" ? mins(P[k]) : P[k]; return `<div class="sl"><label for="s-${k}">${l} <output id="o-${k}">${slv(k, v)}</output></label><input type="range" id="s-${k}" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${v}"></div>`; };
         return `<section class="sec"><h3>Weeknight timings</h3><p class="hint">Today shows a schedule built from the time you get home. Weekends keep the long-study plan.</p>${["home", "walk", "buffer", "study", "show", "out"].map(row).join("")}<h3 style="margin-top:16px">If you get home at your usual time</h3>${schedHtml({}, 1)}</section>
 <section class="sec"><h3>Daily steps goal</h3><div class="sl"><label for="s-steps">Goal <output id="o-steps">${slv("steps", P.steps)}</output></label><input type="range" id="s-steps" data-k="steps" min="0" max="50000" step="500" value="${P.steps}"></div><label for="n-steps">Or type it (0 to 50,000)</label><input type="number" id="n-steps" data-k="steps" min="0" max="50000" step="100" inputmode="numeric" value="${P.steps}"><p class="hint" style="margin-top:8px">Changing the goal also changes how past days are judged on the dashboard.</p></section>
+<section class="sec"><h3>Day review</h3><label class="sw" for="ai-on"><span>AI coach comments</span><input type="checkbox" role="switch" id="ai-on" ${P.ai !== false ? "checked" : ""}></label><p class="hint">When on, "End my day" writes a personal review with AI. When off, you get a short built-in review instead.${ready ? "" : " AI needs Firebase sync, so the built-in review is used until it is set up."}</p></section>
 <section class="sec"><button data-a="rs">Reset to defaults</button></section>`;
       }
       function ctx() {
@@ -591,10 +610,28 @@
         days[6] = { ...days[6], wakeTime: tx.wakeAt ? { time: tx.wakeAt, usual: us == null ? "not enough data yet" : hm(us), minutesVsUsual: us == null ? null : mins(tx.wakeAt) - us } : "not logged" };
         return { today: cur, log: days[6], last7: days, weekMinutes: wm, goals: GOALS, studyStreak: streak, applications: { total: S.apps.length, byStatus: by, sentThisWeek: S.apps.filter((a) => a.date >= ws && a.date <= cur).length, waitingTooLong: S.apps.filter((a) => (a.status || "applied") === "applied" && a.date <= old).length, recent: [...S.apps].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((a) => ({ company: a.company, role: a.role, date: a.date, where: a.where, status: a.status })) } };
       }
+      const useAI = () => S.set.ai !== false && ready && !!user;
+      const GEN_WIN = ["All five habits ticked. This is exactly how streaks get built. Rest well and run it back tomorrow.", "A clean sweep today. Nothing slipped, and that kind of steady day adds up faster than it feels. Proud of that one.", "Every habit done. You did the boring, important things and showed up. Enjoy the rest of the evening.", "Full marks today. Consistency beats perfection, and today you got both. Sleep well.", "Everything on the list is done. Small steps, big changes: today was proof. See you tomorrow."];
+      const GEN_TIP = { study: "Do a short 20-minute study block first thing tomorrow so it is done early.", walk: "Put your walk right after you get home, before the sofa gets a vote.", phone: "Charge your phone outside the bedroom tonight.", wake: "Set one alarm at your usual time and get up on the first ring.", bed: "Start winding down 30 minutes earlier tomorrow." };
+      function genericReview(d) {
+        const miss = CK.filter(([k]) => !d[k]), done = CK.filter(([k]) => d[k]), mi = +d.min || 0, extra = (mi ? ` You studied for ${fm(mi)}.` : "") + ((+d.steps || 0) >= GOALS.steps ? " Steps goal hit too." : "");
+        if (!miss.length) return GEN_WIN[(+cur.slice(-2) || 0) % GEN_WIN.length] + extra;
+        const open = miss.length === 1 ? "So close. One habit left open today." : miss.length <= 3 ? "A mixed day, and that is okay. Some of it got done." : "A tough one today. It happens, and one off day does not undo your progress.";
+        return `${open}${done.length ? ` Done: ${done.map(([, l]) => l.toLowerCase()).join(", ")}.` : ""} Still open: ${miss.map(([, l]) => l.toLowerCase()).join(", ")}.${extra}\n\nFor tomorrow: ${GEN_TIP[miss[0][0]]} Keep it small and just start.`;
+      }
       async function coach() {
         if (coachBusy) return;
         coachBusy = true;
         let mood = "";
+        if (!useAI()) {
+          S.days[cur] = { ...day(cur), coach: { text: genericReview(day(cur)), at: Date.now(), generic: true } };
+          mood = moodOf(S.days[cur]);
+          await persist();
+          coachBusy = false;
+          render();
+          fx(mood);
+          return;
+        }
         const b = document.querySelector('[data-a="end"]');
         if (b) { b.disabled = true; b.textContent = "Reading your day…"; }
         try {
@@ -620,7 +657,9 @@
           mood = moodOf(S.days[cur]);
           await persist();
         } catch (e) {
-          alert("AI coach unavailable: " + (/429|quota|exhausted/i.test(e.message) ? "the free limit is used up for now. Try again later." : e.message));
+          S.days[cur] = { ...day(cur), coach: { text: genericReview(day(cur)), at: Date.now(), generic: true } };
+          mood = moodOf(S.days[cur]);
+          await persist();
         }
         coachBusy = false;
         render();
@@ -688,7 +727,7 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
 <label for="wakeat">Wake-up time</label><input id="wakeat" type="time" value="${d.wakeAt || ""}"> <span class="hint">${usualWake(cur) == null ? "Log a few mornings to set your usual." : "Your usual: " + hm(usualWake(cur))}</span>
 <label for="note">Note</label><textarea id="note" rows="3" placeholder="What I learned or built">${esc(d.note)}</textarea>
 <div class="sum"><b>This week:</b> ${n} study days, ${m} minutes, ${ap} applications</div>
-<div class="sec"><button class="pri" data-a="end" ${ready && user && CK.every(([k]) => d[k]) ? "" : "disabled"}>End my day</button>${ready ? (CK.every(([k]) => d[k]) ? "" : '<p class="hint">End my day unlocks when all five habits are ticked.</p><button data-a="end">Review my day anyway</button>') : '<p class="hint">The AI coach needs Firebase sync. See the README.</p>'}${d.coach ? `<div class="coach">${esc(d.coach.text)}<small>Review saved at ${new Date(d.coach.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Click End my day again for a fresh one.${moodOf(d) ? ' <button class="lk" data-a="fx">Replay animation</button>' : ""}</small></div>` : ""}</div>`;
+<div class="sec"><button class="pri" data-a="end" ${CK.every(([k]) => d[k]) ? "" : "disabled"}>End my day</button>${CK.every(([k]) => d[k]) ? "" : '<p class="hint">End my day unlocks when all five habits are ticked.</p><button data-a="end">Review my day anyway</button>'}${S.set.ai !== false && !useAI() ? '<p class="hint">AI coach needs Firebase sync and a signed-in account, so you get the built-in review.</p>' : ""}${d.coach ? `<div class="coach">${esc(d.coach.text)}<small>${d.coach.generic ? "Simple review" : "Review"} saved at ${new Date(d.coach.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Click End my day again for a fresh one.${moodOf(d) ? ' <button class="lk" data-a="fx">Replay animation</button>' : ""}</small></div>` : ""}</div>`;
       }
       function vMonth() {
         const y = mon.getFullYear(),
@@ -718,27 +757,19 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
 <div class="msum"><span class="ci">${ico('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')}</span><div><b>Month Summary</b><span>${n} study days \u2022 ${Math.round(m / 6) / 10} hours \u2022 ${ap} applications</span></div></div>
 <div class="lgd"><b>Legend</b><div><span><i class="dt full"></i>Study Day</span><span><i class="dt part"></i>Partial Day</span><span><i class="dt no"></i>No Activity</span></div></div>`;
       }
+      let ak = "company", vall = false;
+      const fdt = (s, y) => (s ? par(s).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(y ? { year: "numeric" } : {}) }) : "");
+      const GL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>';
       function vApps() {
         const fh = flash;
         flash = "";
-        const o = [
-          "applied",
-          "replied",
-          "interview",
-          "offer",
-          "no reply",
-          "rejected",
-        ];
-        return `${fh ? `<p class="flash" role="status">${esc(fh)}</p>` : ""}<form id="af"><label for="ac">Company</label><input id="ac" name="company" required autocomplete="organization"><label for="ar">Role</label><input id="ar" name="role" required><label for="ad">Application date</label><input id="ad" name="date" type="date" value="${iso(new Date())}" required><label for="aw">Where I applied</label><input id="aw" name="where" placeholder="e.g. LinkedIn, company site"><button class="pri">Add application</button></form><h3 class="lh">Your applications (${S.apps.length})</h3>
-<ul class="apps">${
-          [...S.apps]
-            .sort((a, b) => b.date.localeCompare(a.date))
-            .map(
-              (a) =>
-                `<li><div><b>${esc(a.company)}</b> ${esc(a.role)}<small>${esc(a.date)} ${esc(a.where)}</small></div><select data-a="st" data-id="${a.id}" aria-label="Status">${o.map((s) => `<option${s === a.status ? " selected" : ""}>${s}</option>`).join("")}</select><button data-a="del" data-id="${a.id}" aria-label="Delete">×</button></li>`,
-            )
-            .join("") || '<li class="empty">No applications yet. Add your first one above.</li>'
-        }</ul>`;
+        const o = ["applied", "replied", "interview", "offer", "no reply", "rejected"], W = ["LinkedIn", "Company website", "Indeed", "Referral", "Other"],
+          cal = ic('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'), chev = ic('<path d="M6 9l6 6 6-6"/>'),
+          td = iso(new Date()), L = [...S.apps].sort((x, y) => (x[ak] || "").localeCompare(y[ak] || "") || y.date.localeCompare(x.date)), sh = vall ? L : L.slice(0, 3);
+        return `${fh ? `<p class="flash" role="status">${esc(fh)}</p>` : ""}<div class="a-seg">${[["company", "Company"], ["role", "Role"]].map(([k, l]) => `<button class="${ak === k ? "on" : ""}" data-a="ak" data-s="${k}" aria-pressed="${ak === k}">${l}</button>`).join("")}</div>
+<form id="af"><label for="ac">Company</label><input id="ac" name="company" required autocomplete="organization" placeholder="e.g. Google"><label for="ar">Role</label><input id="ar" name="role" required placeholder="e.g. Software Engineer"><label for="aw">Where I applied</label><div class="a-sel"><select id="aw" name="where"><option value="" selected>Select option</option>${W.map((w) => `<option>${w}</option>`).join("")}</select>${chev}</div><label for="ad">Application Date</label><div class="a-dt" data-a="pk">${cal}<span id="adt">${fdt(td, 1)}</span><input id="ad" name="date" type="date" value="${td}" required></div><button class="pri a-add">Add Application</button></form>
+<div class="a-hd"><h3>Your Applications</h3>${S.apps.length > 3 ? `<button data-a="va">${vall ? "Show less" : "View All"} ${ic('<path d="M5 12h14M13 6l6 6-6 6"/>')}</button>` : ""}</div>
+<ul class="al">${sh.map((a) => `<li><span class="lg2">${/^google\b/i.test(a.company.trim()) ? GL : esc((a.company.trim()[0] || "?").toUpperCase())}</span><div class="tx"><b>${esc(a.company)}</b><small>${esc(a.role)}</small></div><select class="st-${esc(a.status || "applied")}" data-a="st" data-id="${a.id}" aria-label="Status for ${esc(a.company)}">${o.map((s) => `<option${s === (a.status || "applied") ? " selected" : ""}>${s}</option>`).join("")}</select><span class="dd">${fdt(a.date)}</span></li>`).join("") || '<li class="empty">No applications yet. Add your first one above.</li>'}</ul>`;
       }
       function render() {
         S.set = { ...DEF, ...S.set };
@@ -777,6 +808,9 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
           if (el) { el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.focus({ preventScroll: true }); el.classList.add("pulse"); setTimeout(() => el.classList.remove("pulse"), 1300); }
         }
         else if (a === "dr") { dr = t.dataset.r; render(); }
+        else if (a === "ak") { ak = t.dataset.s; render(); }
+        else if (a === "va") { vall = !vall; render(); }
+        else if (a === "pk") { try { $("#ad").showPicker(); } catch (x) {} }
         else if (a === "end") await coach();
         else if (a === "fx") fx(moodOf(day(cur)));
         else if (a === "nr") {
@@ -817,6 +851,8 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
       });
       document.addEventListener("input", (e) => {
         const t = e.target, k = t.dataset.k;
+        if (t.id === "ad") $("#adt").textContent = fdt(t.value, 1);
+        if (t.id === "aw") t.classList.add("v");
         if (!k) return;
         if (k === "steps") { $("#o-steps").textContent = slv(k, t.value); $(t.type === "range" ? "#n-steps" : "#s-steps").value = t.value; }
         else $("#o-" + k).textContent = slv(k, t.value);
@@ -830,6 +866,10 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
         } else if (t.id === "steps" || t.id === "wakeat" || t.id === "homeat") {
           S.days[cur] = { ...day(cur), ...(t.id === "steps" ? { steps: Math.max(0, +t.value || 0) } : t.id === "homeat" ? { homeAt: t.value } : { wakeAt: t.value }) };
           await persist();
+          render();
+        } else if (t.id === "ai-on") {
+          S.set = { ...S.set, ai: t.checked };
+          try { await B.saveSet(); } catch (e) { alert("Could not save: " + e.message); }
           render();
         } else if (t.dataset.k) {
           const k = t.dataset.k, v = k === "steps" ? Math.min(50000, Math.max(0, Math.round(+t.value || 0))) : k === "home" || k === "out" ? hm(+t.value) : +t.value;
