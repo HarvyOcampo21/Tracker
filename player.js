@@ -191,7 +191,7 @@ export function initPlayer(root, opts = {}) {
       return setStatus("ok", t ? (fi.playing ? "Playing from My Files" : "Paused · My Files") : lib.length ? "My Files · ready, works offline" : "My Files · add songs to play offline");
     }
     if (!connected) return setStatus("idle", "Spotify not connected");
-    if (!navigator.onLine) return setStatus("warn", "Offline · Spotify needs internet", { detail: "Switch to My Files to play songs saved on this device." });
+    if (!navigator.onLine) return setStatus("warn", "Offline · Spotify needs internet", { detail: "Switch to My Files to play songs saved on this device.", open: false });
     if (!target) return setStatus("idle", devicesLoaded && sdkSettled ? "Pick a device to play on" : "Connecting to Spotify…", { detail: notice, open: false });
     const t = sp.track;
     setStatus("ok", t ? `${sp.playing ? "Now playing" : "Paused"} on ${target.name}` : `Connected · ${target.name}. Choose a playlist.`, { detail: notice, open: false });
@@ -279,7 +279,7 @@ export function initPlayer(root, opts = {}) {
     last = ts;
     const target_ = k.playing && !reduce.matches ? SPEED : 0;
     speed += (target_ - speed) * (1 - Math.exp(-dt / TAU));
-    if (target_ === 0 && speed < 0.15) speed = 0;
+    if (target_ === 0 && speed < 0.6) speed = 0;
     angle = (angle + speed * dt) % 360;
     vinyl.style.transform = `rotate(${angle.toFixed(2)}deg)`;
     if (!seeking) {
@@ -414,7 +414,12 @@ export function initPlayer(root, opts = {}) {
   document.addEventListener("pointerdown", (e) => { if (!panel.hidden && !e.target.closest(".mu-pl")) closePanel(); });
   root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) closePanel(true); });
 
+  let listSig = "";
   function paintList() {
+    // Skip identical repaints so polling never rebuilds the panel (which would drop keyboard focus).
+    const sig = [src, navigator.onLine, listReady, items.length, selected, sp.ctx, lib.map((t) => t.id).join(","), fi.track && fi.track.key].join("|");
+    if (sig === listSig) return;
+    listSig = sig;
     if (src === "files") return paintLib();
     if (!items.length) {
       panel.replaceChildren(el("p", { className: "mu-empty", textContent: !navigator.onLine ? "Playlists need internet." : listReady ? "No playlists found." : "Loading playlists…" }));
@@ -545,7 +550,7 @@ export function initPlayer(root, opts = {}) {
     if (!shouldPoll() || polling) return schedule(pollDelay);
     polling = true;
     try { await poll(); pollDelay = 3000; }
-    catch (e) { pollDelay = /429/.test(e.message) ? 15000 : 8000; fail(e); }
+    catch (e) { pollDelay = /429/.test(e.message) ? 15000 : /Spotify 40[13]/.test(e.message) ? 30000 : 8000; fail(e); }
     finally { polling = false; schedule(pollDelay); }
   }
   async function poll() {
@@ -601,7 +606,7 @@ export function initPlayer(root, opts = {}) {
       player.addListener("authentication_error", ({ message }) => { settleSdk(); setStatus("err", message, { relogin: true }); });
       player.addListener("initialization_error", () => {
         sdkNotice = "Spotify's in-browser player isn't supported here (iPhone and iPad browsers don't support it). Pick a device above to control the Spotify app instead.";
-        settleSdk(); refreshStatus();
+        settleSdk(); refreshStatus(); setExpanded(true);
       });
       player.addListener("account_error", ({ message }) => {
         sdkNotice = "In-browser playback needs Spotify Premium. You can still control other devices.";

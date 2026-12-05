@@ -414,7 +414,7 @@
       .mu-thumb{width:44px;height:44px;flex:none;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--accbg);color:var(--acc)}
       .mu-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 
-      .mu-stage{position:relative;width:min(64vw,32svh,320px);min-width:190px;aspect-ratio:1;margin:14px auto 18px;display:grid;place-items:center}
+      .mu-stage{position:relative;width:min(62vw,30svh,320px);min-width:180px;aspect-ratio:1;margin:12px auto 16px;display:grid;place-items:center}
       .mu-stage::before{content:"";position:absolute;inset:-7%;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 30%,transparent) 0 58%,transparent 72%);opacity:.55;transition:opacity .6s}
       .mu-stage[data-state=playing]::before{opacity:1}
       .mu-arc{position:absolute;inset:-5%;border-radius:50%;border:2px solid transparent;border-left-color:color-mix(in srgb,var(--acc) 55%,transparent);border-bottom-color:color-mix(in srgb,var(--acc) 25%,transparent);transform:rotate(18deg);opacity:.55;transition:opacity .6s}
@@ -483,6 +483,37 @@
       .mu-sdet{padding:0 16px 14px;color:var(--mute);font-size:.85rem}.mu-sdet[hidden]{display:none}
       .mu-sdet p{margin:0 0 4px}.mu-sdet p:empty,.mu-sdet p[hidden]{display:none}
       .mu-re{margin-top:8px;min-height:40px!important;padding:0 16px;border:0;border-radius:20px;background:var(--deep);color:var(--pf);font-weight:600}.mu-re[hidden]{display:none}
+      /* source switch, connect card, devices, library */
+      .mu-seg{display:flex;gap:3px;padding:3px;margin:8px auto 0;width:min(100%,260px);background:var(--sf2);border-radius:20px}
+      .mu-seg button{flex:1;height:34px;padding:0 10px;border:0;border-radius:17px;background:none;color:var(--mute);font-size:.88rem;font-weight:500}
+      .mu-seg button:hover{background:none}
+      .mu-seg button[aria-pressed=true]{background:var(--deep);color:var(--pf);font-weight:600}
+      #mu-root:not([data-conn=no]) .mu-connect,#mu-root[data-src=files] .mu-connect{display:none}
+      #mu-root[data-conn=no][data-src=spotify] > :is(.mu-stage,.mu-now,.mu-prog,.mu-ctl,.mu-status){display:none}
+      #mu-root .mu-connect{margin-top:14px}
+      .mu-row{display:flex;align-items:center;gap:2px}
+      .mu-row .mu-item{flex:1;min-width:0}
+      .mu-del{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;color:var(--mute);display:grid;place-items:center}
+      .mu-del:hover{background:var(--sf2);color:var(--bad)}
+      .mu-lhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 8px 10px;color:var(--mute);font-size:.85rem;position:sticky;top:-6px;background:var(--sf);z-index:1}
+      .mu-add{display:flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:0;border-radius:19px;background:var(--deep);color:var(--pf);font-weight:600;font-size:.88rem}
+      .mu-add:hover{background:var(--deep);filter:brightness(1.1)}
+      .mu-devs{margin:0 0 10px}
+      .mu-dhead{display:flex;align-items:center;justify-content:space-between;color:var(--deep);font-weight:600;font-size:.9rem;margin:0 0 4px}
+      .mu-dref{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;color:var(--deep);display:grid;place-items:center}
+      .mu-dref:hover{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+      .mu-dlist{display:grid;gap:2px}
+      .mu-dev{display:flex;align-items:center;gap:12px;width:100%;padding:8px 10px;border:0;border-radius:12px;background:none;color:var(--ink);text-align:left}
+      .mu-dev:hover{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+      .mu-dev[aria-current=true]{background:color-mix(in srgb,var(--acc) 24%,transparent)}
+      .mu-dev .tx{flex:1;min-width:0;display:block}.mu-dev small{display:block;color:var(--mute);font-size:.78rem}
+      .mu-dic{flex:none;display:grid;place-items:center;color:var(--acc)}
+      .mu-act{flex:none;font-size:.72rem;font-weight:700;color:var(--deep);background:color-mix(in srgb,var(--acc) 26%,transparent);padding:2px 8px;border-radius:10px}
+      .mu-dhint{margin:4px 10px 0;font-size:.82rem}.mu-dhint[hidden]{display:none}
+      .mu-devs[hidden]{display:none}
+      .mu-msg[hidden]{display:none}
+      #net{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:var(--ambbg);color:var(--ink);font-size:.85rem;line-height:1.35}
+      #net[hidden]{display:none}
       @media (max-width:380px){.mu-plbtn span{display:none}.mu-plbtn{padding:0 12px}.mu-track{font-size:1.1rem}.mu-sm{width:42px;height:42px}.mu-md{width:50px;height:50px}.mu-big{width:66px;height:66px}}
       @media (min-width:720px){#music{max-width:480px;margin:0 auto}}
       @media (max-width:420px){#tabs{padding-left:2px;padding-right:2px}#tabs button{min-width:0;font-size:.64rem;letter-spacing:-.01em}}
@@ -605,25 +636,41 @@
           this.w();
         },
       };
+      // Offline support: every change is also kept in a local snapshot, and Firestore keeps its own
+      // offline queue (see initializeFirestore below), so edits made offline sync when you're back online.
+      const snapKey = () => "rt:cache:" + user.uid;
+      const snap = () => { try { localStorage.setItem(snapKey(), JSON.stringify(S)); } catch (e) {} };
+      const quick = (p) => {
+        p.catch((e) => console.warn("sync:", e.message)); // a write waiting for the network keeps retrying in the background
+        return Promise.race([p, new Promise((r) => setTimeout(r, 1500))]);
+      };
       const fire = {
         async load() {
           const u = user.uid;
-          S = { days: {}, apps: [], set: {} };
-          (await fb.getDocs(fb.collection(db, "users", u, "days"))).forEach(
-            (x) => (S.days[x.id] = x.data()),
-          );
-          (await fb.getDocs(fb.collection(db, "users", u, "apps"))).forEach(
-            (x) => S.apps.push({ ...x.data(), id: x.id }),
-          );
-          const sd = await fb.getDoc(fb.doc(db, "users", u, "settings", "main"));
-          if (sd.exists()) S.set = sd.data();
+          const pull = async () => {
+            const n = { days: {}, apps: [], set: {} };
+            (await fb.getDocs(fb.collection(db, "users", u, "days"))).forEach((x) => (n.days[x.id] = x.data()));
+            (await fb.getDocs(fb.collection(db, "users", u, "apps"))).forEach((x) => n.apps.push({ ...x.data(), id: x.id }));
+            const sd = await fb.getDoc(fb.doc(db, "users", u, "settings", "main"));
+            if (sd.exists()) n.set = sd.data();
+            return n;
+          };
+          try {
+            if (!navigator.onLine) throw new Error("offline");
+            S = await Promise.race([pull(), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000))]);
+            snap();
+          } catch (e) {
+            let c = null;
+            try { c = JSON.parse(localStorage.getItem(snapKey())); } catch (x) {}
+            if (!c && navigator.onLine && e.message !== "slow") throw e;
+            S = c || { days: {}, apps: [], set: {} };
+            S.days ||= {}; S.apps ||= []; S.set ||= {};
+          }
         },
-        saveDay: (d) =>
-          fb.setDoc(fb.doc(db, "users", user.uid, "days", d), day(d)),
-        saveApp: (a) =>
-          fb.setDoc(fb.doc(db, "users", user.uid, "apps", a.id), a),
-        saveSet: () => fb.setDoc(fb.doc(db, "users", user.uid, "settings", "main"), S.set),
-        delApp: (id) => fb.deleteDoc(fb.doc(db, "users", user.uid, "apps", id)),
+        saveDay: (d) => { snap(); return quick(fb.setDoc(fb.doc(db, "users", user.uid, "days", d), day(d))); },
+        saveApp: (a) => { snap(); return quick(fb.setDoc(fb.doc(db, "users", user.uid, "apps", a.id), a)); },
+        saveSet: () => { snap(); return quick(fb.setDoc(fb.doc(db, "users", user.uid, "settings", "main"), S.set)); },
+        delApp: (id) => { snap(); return quick(fb.deleteDoc(fb.doc(db, "users", user.uid, "apps", id))); },
       };
       const ready = !CFG.apiKey.startsWith("PASTE");
       const persist = async () => {
@@ -1030,6 +1077,32 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
         render();
       });
 
+      // Offline banner
+      const net = $("#net");
+      const paintNet = () => {
+        net.hidden = navigator.onLine;
+        net.textContent = ready ? "Offline. Your changes are saved here and sync when you're back online." : "Offline. Your changes are saved on this device.";
+      };
+      addEventListener("online", paintNet);
+      addEventListener("offline", paintNet);
+      paintNet();
+
+      // Installable app + offline use: the service worker (sw.js) keeps the app files and the Firebase code on this device.
+      function cacheModules() {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.ready
+          .then(() => {
+            performance.getEntriesByType("resource")
+              .map((r) => r.name)
+              .filter((n) => n.includes("gstatic.com/firebasejs/"))
+              .forEach((u) => fetch(u, { mode: "cors" }).catch(() => {}));
+          })
+          .catch(() => {});
+      }
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        navigator.serviceWorker.register("./sw.js").catch((e) => console.warn("Offline mode unavailable:", e.message));
+      }
+
       if (ready) {
         const b = FB;
         const [ap, au, fs] = await Promise.all([
@@ -1040,8 +1113,13 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
         fb = { ...au, ...fs };
         const x = (fapp = ap.initializeApp(CFG));
         auth = au.getAuth(x);
-        db = fs.getFirestore(x);
+        try {
+          db = fs.initializeFirestore(x, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
+        } catch (e) {
+          db = fs.getFirestore(x); // offline storage unavailable (private mode, old browser)
+        }
         B = fire;
+        cacheModules();
         au.onAuthStateChanged(auth, async (u) => {
           user = u;
           if (u) await B.load();
