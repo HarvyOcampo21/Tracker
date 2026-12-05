@@ -1,7 +1,7 @@
 // Service worker: keeps Routine Tracker working offline.
 // It only handles this site's own files and the Firebase code from gstatic.com.
 // Spotify, Firebase data and sign-in requests are never touched.
-const APP = "rt-app-v1";
+const APP = "rt-app-v2"; // bump this whenever the app files change, so every device refetches them
 const FIREBASE = "rt-firebase";
 const FILES = [
   "./", "./index.html", "./player.js", "./library.js", "./spotify.js", "./manifest.webmanifest",
@@ -27,7 +27,8 @@ self.addEventListener("activate", (e) => {
 async function networkFirst(req, isPage) {
   const cache = await caches.open(APP);
   try {
-    const res = await Promise.race([fetch(req), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]);
+    // cache: "no-cache" makes the browser check with the server instead of reusing its own copy (Safari keeps those for minutes).
+    const res = await Promise.race([fetch(req.url, { cache: "no-cache" }), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 4000))]);
     if (res && res.ok && res.type === "basic") cache.put(isPage ? INDEX : req, res.clone());
     return res;
   } catch (err) {
