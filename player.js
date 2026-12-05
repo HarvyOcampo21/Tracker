@@ -4,7 +4,7 @@
 //   3. My Files: songs saved on this device that play offline (see library.js)
 // Authentication lives in spotify.js and is reused as is.
 import { getToken, login } from "./spotify.js";
-import { listTracks, addFiles, removeTrack, createFilePlayer, artUrl, revokeArt } from "./library.js";
+import { listTracks, addFiles, removeTrack, createFilePlayer, artUrl, revokeArt, listLists, saveList, deleteList } from "./library.js";
 
 const API = "https://api.spotify.com/v1";
 let player, deviceId;
@@ -49,6 +49,15 @@ const I = {
   refresh: line('<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M4 4v4h4M20 20v-4h-4"/>', 18),
   x: line('<path d="M6 6l12 12M18 6L6 18"/>', 18),
   plus: line('<path d="M12 5v14M5 12h14"/>', 20),
+  heart: line('<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>', 22),
+  heartOn: solid('<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>', 22),
+  heartS: solid('<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>', 14),
+  more: solid('<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>', 22),
+  addList: line('<path d="M3 6h13M3 12h13M3 18h8M18 14v6M15 17h6"/>', 22),
+  trash: line('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>', 22),
+  ext: line('<path d="M14 4h6v6M10 14L20 4M18 14v6H4V6h6"/>', 22),
+  pencil: line('<path d="M12 20h9M16.5 3.5l4 4L8 20l-5 1 1-5z"/>', 22),
+  playS: solid('<path d="M8 5v14l11-7z"/>', 26),
   leaf: '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27C4 14 12 5 28 4c1 14-7 22-20 22z" fill="currentColor"/><path d="M5 27c5-8 11-14 18-18" fill="none" stroke-width="1.6" stroke-linecap="round" style="stroke:var(--acc)"/></svg>',
 };
 const deviceIcon = (type = "") => (/phone|tablet/i.test(type) ? I.phone : /computer/i.test(type) ? I.laptop : I.speaker);
@@ -82,6 +91,7 @@ const TEMPLATE = `
 <div class="mu-now">
   <div class="mu-art"><span class="mu-noart">${I.note}</span><img alt="" hidden></div>
   <div class="mu-meta"><p class="mu-track">Nothing playing</p><p class="mu-artist">Choose a playlist to start</p></div>
+  <button type="button" class="mu-heart" aria-label="Add to Favorites" aria-pressed="false" hidden>${I.heart}</button>
   <a class="mu-badge" href="https://open.spotify.com" target="_blank" rel="noopener" aria-label="Open in Spotify" hidden>${I.wave}</a>
 </div>
 <div class="mu-prog">
@@ -111,6 +121,23 @@ const TEMPLATE = `
     <button type="button" class="mu-re" hidden>Reconnect Spotify</button>
   </div>
 </div>
+<section class="mu-songs" aria-label="Songs">
+  <div class="mu-shead">
+    <div class="mu-stitle" tabindex="-1"><h3>Songs</h3><small></small></div>
+    <button type="button" class="mu-smenu" aria-label="Playlist options" hidden>${I.more}</button>
+    <button type="button" class="mu-playall" aria-label="Play" hidden>${I.playS}</button>
+  </div>
+  <ul class="mu-slist"></ul>
+  <div class="mu-sempty" hidden></div>
+</section>
+<div class="mu-sheet" hidden>
+  <div class="mu-sback"></div>
+  <div class="mu-spanel" role="dialog" aria-modal="true" aria-label="Options">
+    <p class="mu-shead2"></p>
+    <div class="mu-sbtns"></div>
+  </div>
+</div>
+<div class="mu-toast" role="status" hidden></div>
 <input type="file" class="mu-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>`;
 
 const fmt = (ms) => {
@@ -166,6 +193,11 @@ export function initPlayer(root, opts = {}) {
   let devices = [], devicesLoaded = false, target = null;       // Spotify Connect devices; target is the one we control
   let sdkNotice = "", sdkSettled = false, sdkRequested = false;
   let lib = [];                                                  // My Files
+  let lists = [], favIds = [];                                   // My Files playlists, and Favorites (newest first)
+  let view = "all";                                              // song list shown in My Files: "all", "fav" or a playlist id
+  try { view = localStorage.getItem("rt:view") || "all"; } catch { /* storage blocked */ }
+  let queueIds = null;                                           // ids being played (null = whole library)
+  const spCache = new Map();                                     // Spotify collection uri -> { name, tracks, state, msg, more }
   let angle = 0, speed = 0, last = 0, raf = 0, visible = false, seeking = false;
 
   root.dataset.conn = connected ? "yes" : "no";
@@ -184,7 +216,9 @@ export function initPlayer(root, opts = {}) {
     reBtn.hidden = !o.relogin;
     if (o.open ?? (o.detail || o.relogin)) setExpanded(true);
   }
+  let holdUntil = 0; // keep an error visible for a few seconds so state updates don't wipe it
   function refreshStatus() {
+    if (Date.now() < holdUntil && statusBox.dataset.kind === "err") return;
     const notice = src === "spotify" ? sdkNotice : "";
     if (src === "files") {
       const t = fi.track;
@@ -198,6 +232,8 @@ export function initPlayer(root, opts = {}) {
   }
   const fail = (err) => {
     const m = err && err.name === "QuotaExceededError" ? "Not enough storage on this device." : (err && err.message) || String(err);
+    holdUntil = Date.now() + 7000;
+    setTimeout(refreshStatus, 7100);
     setStatus("err", m, { relogin: /authentication|Spotify 401|invalid_grant|refresh/i.test(m) });
   };
   sbar.addEventListener("click", () => setExpanded(sbar.getAttribute("aria-expanded") !== "true"));
@@ -239,7 +275,7 @@ export function initPlayer(root, opts = {}) {
     const t = k.track;
     if (!t) {
       titleEl.textContent = "Nothing playing";
-      artistEl.textContent = src === "files" ? (lib.length ? "Open Your Library to pick a song" : "Add songs from Your Library") : "Choose a playlist to start";
+      artistEl.textContent = src === "files" ? (lib.length ? "Pick a song from the list below" : "Add songs to get started") : "Choose a playlist to start";
       img.hidden = true; img.removeAttribute("src"); noArt.hidden = false; badge.hidden = true;
       return;
     }
@@ -259,6 +295,7 @@ export function initPlayer(root, opts = {}) {
   // Applies new state to one source and repaints if that source is on screen.
   function setNow(o, data) {
     const changed = (data.track && data.track.key) !== (o.track && o.track.key);
+    if (o === sp && data.ctx && data.ctx !== o.ctx) selected = ""; // playback moved to another playlist: show that one
     Object.assign(o, data);
     if (o !== k) return;
     if (changed) paintTrack();
@@ -268,6 +305,8 @@ export function initPlayer(root, opts = {}) {
     seek.max = k.dur || 1;
     durEl.textContent = fmt(k.dur);
     paintToggle(); paintModes(); paintControls(); paintList(); refreshStatus();
+    if (src === "spotify" && connected && navigator.onLine && shownCtx()) loadSpTracks(shownCtx());
+    paintSongs(); markNow(); paintHeart();
     paintTimes(nowMs());
     kick();
   }
@@ -342,12 +381,30 @@ export function initPlayer(root, opts = {}) {
         await api(`/me/player/seek?position_ms=${Math.round(arg)}&${q}`, { method: "PUT" });
         return pollSoon(500);
       case "shuffle":
-        await api(`/me/player/shuffle?state=${arg}&${q}`, { method: "PUT" });
-        return remote && pollSoon(700);
+        return modeCmd(`/me/player/shuffle?state=${arg}&${q}`);
       case "repeat":
-        await api(`/me/player/repeat?state=${REPEAT[arg]}&${q}`, { method: "PUT" });
-        return remote && pollSoon(700);
+        return modeCmd(`/me/player/repeat?state=${REPEAT[arg]}&${q}`);
     }
+  }
+  // Shuffle and repeat only work on an active device. If Spotify says the device is idle (404), wake it by
+  // transferring playback to it (without starting music) and retry once. Then read back what Spotify applied.
+  async function modeCmd(path) {
+    const run = () => api(path, { method: "PUT" });
+    try { await run(); }
+    catch (e) {
+      if (!/Spotify 404/.test(e.message)) throw e;
+      await api("/me/player", { method: "PUT", body: JSON.stringify({ device_ids: [target.id], play: false }) });
+      await new Promise((r) => setTimeout(r, 700));
+      await run();
+    }
+    setTimeout(confirmModes, 900);
+  }
+  async function confirmModes() {
+    try {
+      const s = await api("/me/player");
+      if (s && s.device && target && s.device.id === target.id)
+        setNow(sp, { shuffle: !!s.shuffle_state, rep: Math.max(0, REPEAT.indexOf(s.repeat_state)) });
+    } catch { /* the next poll or player event will correct it */ }
   }
   function pauseSpotify() {
     if (!sp.playing || !connected || !navigator.onLine || !target) return;
@@ -364,7 +421,7 @@ export function initPlayer(root, opts = {}) {
       Promise.resolve().then(action).catch(fail);
     });
   press(prevBtn, () => (src === "files" ? files.prev() : spCmd("prev")));
-  press(toggleBtn, () => (src === "files" ? files.toggle() : spCmd("toggle")));
+  press(toggleBtn, () => (src === "files" ? (fi.track ? files.toggle() : playView()) : spCmd("toggle")));
   press(nextBtn, () => (src === "files" ? files.next() : spCmd("next")));
   press(shuffleBtn, async () => {
     if (src === "files") return files.setShuffle(!fi.shuffle);
@@ -417,7 +474,7 @@ export function initPlayer(root, opts = {}) {
   let listSig = "";
   function paintList() {
     // Skip identical repaints so polling never rebuilds the panel (which would drop keyboard focus).
-    const sig = [src, navigator.onLine, listReady, items.length, selected, sp.ctx, lib.map((t) => t.id).join(","), fi.track && fi.track.key].join("|");
+    const sig = [src, navigator.onLine, listReady, items.length, selected, sp.ctx, lib.map((t) => t.id).join(","), fi.track && fi.track.key, view, favIds.length, lists.map((l) => l.id + l.name + l.ids.length).join(",")].join("|");
     if (sig === listSig) return;
     listSig = sig;
     if (src === "files") return paintLib();
@@ -432,7 +489,7 @@ export function initPlayer(root, opts = {}) {
         else thumb.innerHTML = it.uri === "liked" ? I.noteS : I.wave;
         const b = el(
           "button",
-          { type: "button", className: "mu-item", onclick: () => choose(it) },
+          { type: "button", className: "mu-item", onclick: () => openPlaylist(it) },
           thumb,
           el("span", { className: "tx" }, el("span", { className: "mu-iname", textContent: it.name }), el("small", { textContent: it.sub })),
         );
@@ -444,7 +501,7 @@ export function initPlayer(root, opts = {}) {
 
   async function choose(it) {
     if (player) player.activateElement();
-    closePanel(true);
+    closePanel();
     setStatus("idle", `Starting ${it.name}…`);
     try {
       await ensureTarget();
@@ -632,42 +689,23 @@ export function initPlayer(root, opts = {}) {
     fail,
   );
 
+  // The dropdown lists the collections: All songs, Favorites and your playlists. The songs themselves are in the list below the player.
   function paintLib() {
     const total = lib.reduce((n, t) => n + (t.size || 0), 0);
     const add = el("button", { type: "button", className: "mu-add", onclick: () => fileIn.click() }, el("span", { innerHTML: I.plus }), "Add songs");
     const head = el("div", { className: "mu-lhead" }, el("span", { textContent: lib.length ? `${lib.length} song${lib.length === 1 ? "" : "s"} · ${mb(total)}` : "No songs yet" }), add);
-    const rows = lib.map((t) => {
-      const thumb = el("span", { className: "mu-thumb" });
-      const a = artUrl(t);
-      if (a) thumb.append(el("img", { src: a, alt: "", loading: "lazy" })); else thumb.innerHTML = I.noteS;
-      const b = el(
-        "button",
-        { type: "button", className: "mu-item", onclick: () => playLib(t) },
-        thumb,
-        el("span", { className: "tx" }, el("span", { className: "mu-iname", textContent: t.title }), el("small", { textContent: [t.artist || "Unknown artist", t.dur ? fmt(t.dur) : ""].filter(Boolean).join(" · ") })),
-      );
-      if (fi.track && fi.track.key === t.id) b.setAttribute("aria-current", "true");
-      const del = el("button", { type: "button", className: "mu-del", onclick: () => remove(t).catch(fail) });
-      del.innerHTML = I.x;
-      del.setAttribute("aria-label", `Remove ${t.title}`);
-      return el("div", { className: "mu-row" }, b, del);
-    });
-    const empty = lib.length ? [] : [el("p", { className: "mu-empty", textContent: "Add MP3, M4A or other audio files from this device. They're saved in the app and play offline." })];
-    panel.replaceChildren(head, ...rows, ...empty);
-  }
-  async function playLib(t) {
-    files.unlock();
-    closePanel(true);
-    files.setQueue(lib);
-    try { await files.playId(t.id); } catch (e) { fail(e); }
-  }
-  async function remove(t) {
-    if (!confirm(`Remove "${t.title}" from the app? The original file on your device isn't deleted.`)) return;
-    await removeTrack(t.id);
-    revokeArt(t.id);
-    lib = lib.filter((x) => x.id !== t.id);
-    files.setQueue(lib);
-    paintList(); paintControls(); refreshStatus();
+    const inLib = (ids) => ids.filter((id) => libById(id)).length;
+    const coll = (id, name, n, icon) => {
+      const thumb = el("span", { className: "mu-thumb", innerHTML: icon });
+      const b = el("button", { type: "button", className: "mu-item", onclick: () => openView(id) }, thumb,
+        el("span", { className: "tx" }, el("span", { className: "mu-iname", textContent: name }), el("small", { textContent: `${n} song${n === 1 ? "" : "s"}` })));
+      if (view === id) b.setAttribute("aria-current", "true");
+      return el("div", { className: "mu-row" }, b);
+    };
+    const mk = el("div", { className: "mu-row" }, el("button", { type: "button", className: "mu-item", onclick: () => { closePanel(); createList().then((l) => l && openView(l.id)).catch(fail); } },
+      el("span", { className: "mu-thumb", innerHTML: I.plus }), el("span", { className: "tx" }, el("span", { className: "mu-iname", textContent: "New playlist" }))));
+    panel.replaceChildren(head, coll("all", "All songs", lib.length, I.noteS), coll("fav", "Favorites", inLib(favIds), I.heartOn),
+      ...lists.map((l) => coll(l.id, l.name, inLib(l.ids), I.addList)), mk);
   }
   fileIn.addEventListener("change", async () => {
     const picked = [...fileIn.files];
@@ -677,8 +715,8 @@ export function initPlayer(root, opts = {}) {
     try {
       const r = await addFiles(picked, (n, total) => setStatus("idle", `Adding songs… ${n} of ${total}`));
       lib = await listTracks();
-      files.setQueue(lib);
-      paintList(); paintControls();
+      applyQueue();
+      paintList(); paintSongs(); paintControls();
       const bits = [`Added ${r.added} song${r.added === 1 ? "" : "s"}`];
       if (r.dupes) bits.push(`${r.dupes} already added`);
       if (r.failed) bits.push(`${r.failed} couldn't be read`);
@@ -686,9 +724,336 @@ export function initPlayer(root, opts = {}) {
     } catch (e) { fail(e); }
   });
 
+  // ---- song list under the controls --------------------------------------------------------------
+  const songsEl = $(".mu-songs"), sTitle = $(".mu-stitle h3"), sSub = $(".mu-stitle small"), sHead = $(".mu-stitle");
+  const playAll = $(".mu-playall"), sMenu = $(".mu-smenu"), sList = $(".mu-slist"), sEmpty = $(".mu-sempty"), heartBtn = $(".mu-heart");
+  const sheet = $(".mu-sheet"), sheetTitle = $(".mu-shead2"), sheetBtns = $(".mu-sbtns"), toastEl = $(".mu-toast");
+
+  const libById = (id) => lib.find((t) => t.id === id);
+  const isFav = (id) => favIds.includes(id);
+  const curList = () => lists.find((l) => l.id === view);
+  const viewTracks = () => (view === "fav" ? favIds.map(libById).filter(Boolean) : curList() ? curList().ids.map(libById).filter(Boolean) : lib);
+  const viewName = () => (view === "fav" ? "Favorites" : curList() ? curList().name : "All songs");
+  const queueRecs = () => (queueIds ? queueIds.map(libById).filter(Boolean) : lib);
+  const applyQueue = () => files.setQueue(queueRecs());
+  const shownCtx = () => selected || sp.ctx;
+  const nameFor = (uri) => items.find((x) => x.uri === uri)?.name || spCache.get(uri)?.name || "Songs";
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  let toastT = 0;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => (toastEl.hidden = true), 2400);
+  }
+  const scrollToSongs = () => {
+    sHead.focus({ preventScroll: true });
+    songsEl.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "start" });
+  };
+
+  // Spotify: songs of the playlist, album or Liked Songs that is open
+  const smallArt = (imgs = []) => (imgs.filter((i) => (i.height || 0) >= 120).pop() || imgs[0] || {}).url || "";
+  const spTrack = (t, fallbackArt = "") =>
+    t && t.uri ? { uri: t.uri, name: t.name, artist: (t.artists || []).map((a) => a.name).join(", ") || t.show?.publisher || "", art: smallArt(t.album?.images || t.images) || fallbackArt, dur: t.duration_ms || 0 } : null;
+
+  async function fetchPlaylist(id) {
+    const fields = encodeURIComponent("items(track(uri,name,duration_ms,artists(name),album(images)),item(uri,name,duration_ms,artists(name),album(images))),next");
+    let path = `/playlists/${id}/tracks?limit=100&additional_types=track,episode&fields=${fields}`;
+    const out = [];
+    let retried = false, n = 0;
+    while (path && n < 5) {
+      let page;
+      try { page = await api(path); }
+      catch (e) {
+        // Spotify has been renaming this endpoint; try the newer name once.
+        if (!retried && n === 0 && /Spotify (400|403|404)/.test(e.message)) { retried = true; path = path.replace("/tracks?", "/items?"); continue; }
+        throw e;
+      }
+      (page.items || []).forEach((x) => { const t = spTrack(x.track || x.item); if (t) out.push(t); });
+      path = page.next && page.next.replace(API, "");
+      n++;
+    }
+    return { tracks: out, more: !!path };
+  }
+  function loadSpTracks(uri) {
+    if (!uri || spCache.has(uri)) return;
+    const c = { name: "", tracks: [], state: "loading", msg: "", more: false };
+    spCache.set(uri, c);
+    (async () => {
+      try {
+        if (uri === "liked") {
+          const r = await api("/me/tracks?limit=50");
+          c.tracks = r.items.map((x) => spTrack(x.track)).filter(Boolean);
+        } else {
+          const [, type, id] = uri.split(":");
+          if (type === "playlist") Object.assign(c, await fetchPlaylist(id));
+          else if (type === "album") {
+            const a = await api(`/albums/${id}`);
+            c.name = a.name;
+            const art = smallArt(a.images);
+            c.tracks = (a.tracks?.items || []).map((x) => spTrack(x, art)).filter(Boolean);
+            c.more = !!a.tracks?.next;
+          } else throw new Error("unsupported");
+        }
+        c.state = "ok";
+      } catch (e) {
+        c.state = "err";
+        c.msg = /unsupported/.test(e.message) ? "Songs can't be listed for this kind of collection. You can still press play."
+          : /Spotify (403|404)/.test(e.message) ? "Spotify didn't let this app read that playlist's songs. You can still press play."
+          : e.message;
+      }
+      paintSongs();
+    })();
+  }
+
+  function filesModel() {
+    const ts = viewTracks();
+    const rows = ts.map((t) => ({
+      key: t.id, name: t.title, art: artUrl(t), fav: isFav(t.id),
+      sub: [t.artist || "Unknown artist", t.dur ? fmt(t.dur) : ""].filter(Boolean).join(" · "),
+      play: () => playView(t.id), menu: () => trackMenu(t),
+    }));
+    const empty = lib.length === 0 ? "No songs yet. Add MP3, M4A or other audio files from this device. They play offline."
+      : view === "fav" ? "No favorites yet. Tap the heart on a song to add it here."
+      : curList() ? "This playlist is empty. Use the ⋯ menu on any song and choose Add to playlist."
+      : "";
+    return { title: viewName(), sub: plural(ts.length, "song"), rows, empty, canPlay: ts.length > 0, canEdit: !!curList(),
+      action: lib.length === 0 ? { label: "Add songs", run: () => fileIn.click() } : null };
+  }
+  function spModel() {
+    const uri = shownCtx();
+    if (!connected) return { title: "Songs", sub: "", rows: [], empty: "Connect Spotify to browse your playlists.", canPlay: false };
+    if (!uri) return { title: "Songs", sub: "", rows: [], empty: "Choose a playlist above to see its songs.", canPlay: false };
+    const title = nameFor(uri), c = spCache.get(uri);
+    if (!navigator.onLine && !(c && c.state === "ok")) return { title, sub: "", rows: [], empty: "Songs need internet.", canPlay: false };
+    if (!c || c.state === "loading") return { title, sub: "Loading…", rows: [], empty: "", canPlay: true };
+    if (c.state === "err") return { title, sub: "", rows: [], empty: c.msg, canPlay: true,
+      action: { label: "Try again", run: () => { spCache.delete(uri); loadSpTracks(uri); paintSongs(); } } };
+    const rows = c.tracks.map((t) => ({ key: t.uri, name: t.name, art: t.art, fav: false, sub: t.artist, play: () => playSpTrack(t, uri), menu: () => spTrackMenu(t) }));
+    return { title: c.name || title, sub: plural(c.tracks.length, "song") + (c.more ? " (first " + c.tracks.length + " shown)" : ""), rows, empty: c.tracks.length ? "" : "No songs in here yet.", canPlay: true };
+  }
+
+  let songsSig = "";
+  function paintSongs() {
+    const m = src === "files" ? filesModel() : spModel();
+    const sig = [src, m.title, m.sub, m.empty, m.canPlay, m.canEdit, m.rows.map((r) => r.key + r.name + r.sub + r.fav).join(",")].join("|");
+    if (sig === songsSig) return;
+    songsSig = sig;
+    sTitle.textContent = m.title;
+    sSub.textContent = m.sub;
+    playAll.hidden = !m.canPlay;
+    playAll.setAttribute("aria-label", `Play ${m.title}`);
+    sMenu.hidden = !m.canEdit;
+    sList.replaceChildren(...m.rows.map((r) => {
+      const thumb = el("span", { className: "mu-thumb" });
+      if (r.art) thumb.append(el("img", { src: r.art, alt: "", loading: "lazy" })); else thumb.innerHTML = I.noteS;
+      const name = el("span", { className: "mu-iname" }, el("span", { className: "mu-eqm", innerHTML: "<i></i><i></i><i></i>" }), r.name);
+      const sub = el("small", {}, ...(r.fav ? [el("span", { className: "mu-favm", innerHTML: I.heartS })] : []), r.sub);
+      const main = el("button", { type: "button", className: "mu-srow", onclick: () => Promise.resolve(r.play()).catch(fail) }, thumb, el("span", { className: "tx" }, name, sub));
+      const more = el("button", { type: "button", className: "mu-more", onclick: () => r.menu() });
+      more.innerHTML = I.more;
+      more.setAttribute("aria-label", `More options for ${r.name}`);
+      const li = el("li", { className: "mu-song" }, main, more);
+      li.dataset.key = r.key;
+      return li;
+    }));
+    sEmpty.hidden = !m.empty;
+    sEmpty.replaceChildren(el("span", { textContent: m.empty || "" }), ...(m.action ? [el("button", { type: "button", className: "mu-retry", textContent: m.action.label, onclick: m.action.run })] : []));
+    markNow();
+  }
+  // Highlights the playing song without rebuilding the list.
+  function markNow() {
+    const key = k.track && k.track.key;
+    root.dataset.playing = String(k.playing);
+    sList.querySelectorAll(".mu-song").forEach((li) => {
+      const on = li.dataset.key === key;
+      li.classList.toggle("is-now", on);
+      const b = li.firstChild;
+      if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    });
+  }
+  function paintHeart() {
+    const show = src === "files" && !!fi.track;
+    heartBtn.hidden = !show;
+    if (!show) return;
+    const fav = isFav(fi.track.key);
+    heartBtn.innerHTML = fav ? I.heartOn : I.heart;
+    heartBtn.setAttribute("aria-pressed", String(fav));
+    heartBtn.setAttribute("aria-label", fav ? "Remove from Favorites" : "Add to Favorites");
+  }
+  heartBtn.addEventListener("click", () => fi.track && toggleFav(fi.track.key).catch(fail));
+
+  // Playing from the list
+  async function playView(startId) {
+    const ts = viewTracks();
+    if (!ts.length) return;
+    files.unlock();
+    queueIds = ts.map((t) => t.id);
+    applyQueue();
+    const id = startId || (fi.shuffle ? ts[Math.floor(Math.random() * ts.length)].id : ts[0].id);
+    await files.playId(id);
+  }
+  async function playSpTrack(t, uri) {
+    if (player) player.activateElement();
+    setStatus("idle", `Starting ${t.name}…`);
+    try {
+      await ensureTarget();
+      const c = spCache.get(uri);
+      const body = /^spotify:(playlist|album):/.test(uri) ? { context_uri: uri, offset: { uri: t.uri } } : { uris: c.tracks.map((x) => x.uri).slice(0, 100), offset: { uri: t.uri } };
+      await api("/me/player/play?device_id=" + encodeURIComponent(target.id), { method: "PUT", body: JSON.stringify(body) });
+      refreshStatus();
+      if (!isLocal()) pollSoon(900);
+    } catch (e) { fail(e); }
+  }
+  playAll.addEventListener("click", () => {
+    if (src === "files") { playView().catch(fail); return; }
+    if (player) player.activateElement();
+    const u = shownCtx();
+    if (u) choose(items.find((x) => x.uri === u) || { uri: u, name: nameFor(u) });
+  });
+
+  function openPlaylist(it) {
+    selected = it.uri;
+    if (navigator.onLine) loadSpTracks(it.uri);
+    closePanel();
+    paintList(); paintSongs();
+    scrollToSongs();
+  }
+  function openView(id) {
+    view = id;
+    try { localStorage.setItem("rt:view", view); } catch { /* storage blocked */ }
+    closePanel();
+    paintList(); paintSongs();
+    scrollToSongs();
+  }
+
+  // Bottom sheet menu
+  let sheetReturn = null;
+  function openSheet(title, actions, keepReturn) {
+    if (!keepReturn) sheetReturn = document.activeElement;
+    sheetTitle.textContent = title;
+    sheetBtns.replaceChildren(...actions.map((a) => {
+      const b = el("button", { type: "button", className: "mu-sbtn" + (a.danger ? " danger" : ""),
+        onclick: () => { closeSheet(false); Promise.resolve().then(a.run).catch(fail); } },
+        el("span", { className: "mu-sic", innerHTML: a.icon || "" }), el("span", { textContent: a.label }));
+      return b;
+    }));
+    sheet.hidden = false;
+    sheetBtns.firstChild && sheetBtns.firstChild.focus();
+  }
+  function closeSheet(restore = true) {
+    sheet.hidden = true;
+    if (restore && sheetReturn && sheetReturn.focus) sheetReturn.focus({ preventScroll: true });
+  }
+  $(".mu-sback").addEventListener("click", () => closeSheet());
+  root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
+
+  function trackMenu(t) {
+    const acts = [
+      { label: isFav(t.id) ? "Remove from Favorites" : "Add to Favorites", icon: isFav(t.id) ? I.heartOn : I.heart, run: () => toggleFav(t.id) },
+      { label: "Add to playlist…", icon: I.addList, run: () => playlistPicker(t) },
+    ];
+    const l = curList();
+    if (l) acts.push({ label: `Remove from ${l.name}`, icon: I.x, run: () => removeFromList(l, t.id) });
+    acts.push({ label: "Delete from app…", icon: I.trash, danger: true, run: () => remove(t) });
+    openSheet(t.title, acts);
+  }
+  function playlistPicker(t) {
+    openSheet("Add to playlist", [
+      { label: "New playlist…", icon: I.plus, run: async () => { const l = await createList(); if (l) await addToList(l, t.id); } },
+      ...lists.map((l) => ({ label: l.ids.includes(t.id) ? `${l.name} (added)` : l.name, icon: I.addList, run: () => addToList(l, t.id) })),
+    ], true);
+  }
+  sMenu.addEventListener("click", () => {
+    const l = curList();
+    if (!l) return;
+    openSheet(l.name, [
+      { label: "Rename playlist", icon: I.pencil, run: () => renameList(l) },
+      { label: "Delete playlist…", icon: I.trash, danger: true, run: () => dropList(l) },
+    ]);
+  });
+  function spTrackMenu(t) {
+    openSheet(t.name, [
+      { label: "Add to queue", icon: I.addList, run: async () => {
+          await ensureTarget();
+          await api(`/me/player/queue?uri=${encodeURIComponent(t.uri)}&device_id=${encodeURIComponent(target.id)}`, { method: "POST" });
+          toast("Added to queue");
+        } },
+      { label: "Open in Spotify", icon: I.ext, run: () => window.open(spLink(t.uri), "_blank", "noopener") },
+    ]);
+  }
+
+  // Favorites and playlists (stored on this device)
+  async function toggleFav(id) {
+    const before = favIds, on = !isFav(id);
+    favIds = on ? [id, ...favIds] : favIds.filter((x) => x !== id);
+    try { await saveList({ id: "fav", name: "Favorites", ids: favIds, created: 0 }); }
+    catch (e) { favIds = before; paintSongs(); paintHeart(); throw e; }
+    toast(on ? "Added to Favorites" : "Removed from Favorites");
+    paintSongs(); paintHeart(); paintList();
+  }
+  async function createList() {
+    const name = (prompt("Name your playlist", "") || "").trim().slice(0, 60);
+    if (!name) return null;
+    const l = { id: "pl" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids: [], created: Date.now() };
+    await saveList(l);
+    lists.push(l);
+    paintList();
+    return l;
+  }
+  async function addToList(l, id) {
+    if (l.ids.includes(id)) { toast(`Already in ${l.name}`); return; }
+    const next = { ...l, ids: [...l.ids, id] };
+    await saveList(next);
+    lists = lists.map((x) => (x.id === l.id ? next : x));
+    toast(`Added to ${l.name}`);
+    paintList(); paintSongs();
+  }
+  async function removeFromList(l, id) {
+    const next = { ...l, ids: l.ids.filter((x) => x !== id) };
+    await saveList(next);
+    lists = lists.map((x) => (x.id === l.id ? next : x));
+    toast(`Removed from ${l.name}`);
+    paintList(); paintSongs();
+  }
+  async function renameList(l) {
+    const name = (prompt("Rename playlist", l.name) || "").trim().slice(0, 60);
+    if (!name || name === l.name) return;
+    const next = { ...l, name };
+    await saveList(next);
+    lists = lists.map((x) => (x.id === l.id ? next : x));
+    paintList(); paintSongs();
+  }
+  async function dropList(l) {
+    if (!confirm(`Delete the playlist "${l.name}"? Your songs stay in the app.`)) return;
+    await deleteList(l.id);
+    lists = lists.filter((x) => x.id !== l.id);
+    if (view === l.id) openView("all"); else { paintList(); paintSongs(); }
+  }
+  async function remove(t) {
+    if (!confirm(`Remove "${t.title}" from the app? The original file on your device isn't deleted.`)) return;
+    await removeTrack(t.id);
+    revokeArt(t.id);
+    lib = lib.filter((x) => x.id !== t.id);
+    favIds = favIds.filter((x) => x !== t.id);
+    lists = lists.map((l) => ({ ...l, ids: l.ids.filter((x) => x !== t.id) }));
+    if (queueIds) queueIds = queueIds.filter((x) => x !== t.id);
+    applyQueue();
+    paintList(); paintSongs(); paintControls(); paintHeart(); refreshStatus();
+  }
+
   // ---- start -----------------------------------------------------------------------------------
   paintAll();
-  listTracks().then((l) => { lib = l; files.setQueue(lib); paintList(); paintControls(); refreshStatus(); if (src === "files") paintTrack(); });
+  Promise.all([listTracks(), listLists()]).then(([l, all]) => {
+    lib = l;
+    const fav = all.find((x) => x.id === "fav");
+    favIds = fav ? fav.ids.filter((id) => libById(id)) : [];
+    lists = all.filter((x) => x.id !== "fav");
+    if (view !== "all" && view !== "fav" && !lists.some((x) => x.id === view)) view = "all";
+    applyQueue();
+    paintList(); paintSongs(); paintControls(); paintHeart(); refreshStatus();
+    if (src === "files") paintTrack();
+  });
   if (connected) {
     loadSdk();
     if (navigator.onLine) {

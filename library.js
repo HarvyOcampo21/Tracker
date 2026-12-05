@@ -2,12 +2,16 @@
 // Independent of Spotify; nothing here touches spotify.js or the Spotify player.
 
 // ---- storage -----------------------------------------------------------------------------------
-const DB = "rt-music", ST = "tracks";
+const DB = "rt-music", ST = "tracks", LS = "lists";
 let dbp;
 const db = () =>
   (dbp ||= new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(ST, { keyPath: "id" });
+    const r = indexedDB.open(DB, 2);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains(ST)) d.createObjectStore(ST, { keyPath: "id" });
+      if (!d.objectStoreNames.contains(LS)) d.createObjectStore(LS, { keyPath: "id" }); // playlists + favorites
+    };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   }));
@@ -25,6 +29,24 @@ export async function getTrack(id) { return wrap((await store("readonly")).get(i
 export async function removeTrack(id) {
   const d = await db(), tx = d.transaction(ST, "readwrite");
   tx.objectStore(ST).delete(id);
+  await done(tx);
+  // A deleted song also leaves every playlist and Favorites.
+  for (const l of await listLists()) if (l.ids.includes(id)) await saveList({ ...l, ids: l.ids.filter((x) => x !== id) });
+}
+
+// Playlists and Favorites. Favorites is a list with the fixed id "fav".
+export async function listLists() {
+  try { return (await wrap((await db()).transaction(LS).objectStore(LS).getAll())).sort((a, b) => (a.created || 0) - (b.created || 0)); }
+  catch { return []; }
+}
+export async function saveList(list) {
+  const d = await db(), tx = d.transaction(LS, "readwrite");
+  tx.objectStore(LS).put(list);
+  await done(tx);
+}
+export async function deleteList(id) {
+  const d = await db(), tx = d.transaction(LS, "readwrite");
+  tx.objectStore(LS).delete(id);
   await done(tx);
 }
 async function putTrack(rec) {
