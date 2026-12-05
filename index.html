@@ -6,6 +6,14 @@
     <meta name="color-scheme" content="light dark" />
     <script>try{var t=localStorage.getItem("rt:theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
     <title>Harvy’s Routine Tracker</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="theme-color" content="#52745d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Routine" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <style>
       :root {
         --ink:#202321;--mute:#686d69;--line:#e6e5df;--bg:#f6f5f1;--sf:#fff;--sf2:#efeee8;--acc:#52745d;--accbg:#eaf0e9;--amb:#b7791f;--ambbg:#f8eed9;--pf:#fff;--good:#52745d;--bad:#b4493f;color-scheme:light;
@@ -486,33 +494,27 @@
         <h1><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27C4 14 12 5 28 4c1 14-7 22-20 22z" fill="currentColor"/><path d="M5 27c5-8 11-14 18-18" fill="none" stroke-width="1.6" stroke-linecap="round" style="stroke:var(--bg)"/></svg>Routine Tracker</h1>
         <div style="display:flex;gap:6px;align-items:center"><button id="theme" data-a="theme"></button><div id="acct"></div><span id="av" class="av" aria-hidden="true"></span></div>
       </header>
+      <div id="net" role="status" aria-live="polite" hidden></div>
       <nav id="tabs" aria-label="Main"><button data-v="today"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Today</button><button data-v="dash"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Dashboard</button><button data-v="month"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Month</button><button data-v="music"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Music</button><button data-v="set"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</button><button data-v="apps"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg>Applications</button></nav>
       <main id="app">Loading…</main>
       <section id="music" aria-label="Music" hidden>
-        <div class="mu-connect" id="mu-connect">
-          <div class="mu-cd" aria-hidden="true"></div>
-          <h2>Music for your routine</h2>
-          <p>Connect Spotify to play your playlists here while you study. Spotify Premium is required.</p>
-          <button type="button" class="pri" id="spConnect">Connect Spotify</button>
-        </div>
-        <div id="mu-root" hidden></div>
+        <div id="mu-root"></div>
       </section>
     </div>
     <script type="module">
-      import { login, handleRedirect, getToken } from "./spotify.js";
+      import { handleRedirect } from "./spotify.js";
       import { initPlayer } from "./player.js";
-      const spBtn = document.getElementById("spConnect");
-      spBtn.addEventListener("click", login);
-      handleRedirect()
-        .then(getToken)
-        .then((token) => {
-          if (!token) return;
-          document.getElementById("mu-connect").hidden = true;
-          const root = document.getElementById("mu-root");
-          root.hidden = false;
-          initPlayer(root, { onBack: () => document.querySelector('#tabs [data-v="today"]').click() });
-        })
-        .catch((err) => console.error("Spotify:", err.message));
+      (async () => {
+        // Finish the Spotify login if we just came back from it, then start the Music tab.
+        // "Connected" means a saved login exists, so it still counts as connected while offline.
+        try { await handleRedirect(); } catch (err) { console.error("Spotify:", err.message); }
+        let connected = false;
+        try { connected = !!localStorage.getItem("rt:spotify"); } catch (e) {}
+        initPlayer(document.getElementById("mu-root"), {
+          connected,
+          onBack: () => document.querySelector('#tabs [data-v="today"]').click(),
+        });
+      })();
 
       // 1. PASTE YOUR FIREBASE WEB CONFIG HERE (see README). Until then the app runs in local mode.
       const CFG = {
