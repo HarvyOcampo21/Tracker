@@ -143,19 +143,21 @@ function duration(file) {
 }
 
 export async function addFiles(files, onProgress) {
-  const res = { added: 0, dupes: 0, failed: 0 };
+  const res = { added: 0, dupes: 0, failed: 0, ids: [] }; // ids: every song from this pick that is now in the library, new or already there
   const existing = await listTracks();
   const list = [...files];
   for (let i = 0; i < list.length; i++) {
     const f = list[i];
     onProgress && onProgress(i + 1, list.length);
     if (!isAudio(f)) { res.failed++; continue; }
-    if (existing.some((t) => t.file === f.name && t.size === f.size)) { res.dupes++; continue; }
+    const dup = existing.find((t) => t.file === f.name && t.size === f.size);
+    if (dup) { res.dupes++; res.ids.push(dup.id); continue; }
     const dur = await duration(f);
     if (dur === null) { res.failed++; continue; }
     const tags = await readTags(f), guess = fromName(f.name);
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     await putTrack({
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      id,
       file: f.name,
       title: tags.title || guess.title,
       artist: tags.artist || guess.artist,
@@ -168,6 +170,7 @@ export async function addFiles(files, onProgress) {
       added: Date.now() + i,
     });
     res.added++;
+    res.ids.push(id);
   }
   return res;
 }

@@ -138,7 +138,8 @@ const TEMPLATE = `
   </div>
 </div>
 <div class="mu-toast" role="status" hidden></div>
-<input type="file" class="mu-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>`;
+<input type="file" class="mu-file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
+<input type="file" class="mu-dir" webkitdirectory multiple hidden>`;
 
 const fmt = (ms) => {
   const s = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -179,7 +180,7 @@ export function initPlayer(root, opts = {}) {
   const shuffleBtn = $(".mu-shuffle"), prevBtn = $(".mu-prev"), toggleBtn = $(".mu-toggle"), nextBtn = $(".mu-next"), repeatBtn = $(".mu-repeat"), one = $(".mu-one");
   const statusBox = $(".mu-status"), sbar = $(".mu-sbar"), stext = $(".mu-stext"), sdet = $(".mu-sdet"), msgEl = $(".mu-msg"), reBtn = $(".mu-re");
   const devsBox = $(".mu-devs"), devList = $(".mu-dlist"), devHint = $(".mu-dhint");
-  const fileIn = $(".mu-file"), segBtns = [...root.querySelectorAll(".mu-seg button")];
+  const fileIn = $(".mu-file"), dirIn = $(".mu-dir"), segBtns = [...root.querySelectorAll(".mu-seg button")];
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
   // Each source keeps its own now-playing state; `k` points at the one on screen.
@@ -693,7 +694,10 @@ export function initPlayer(root, opts = {}) {
   function paintLib() {
     const total = lib.reduce((n, t) => n + (t.size || 0), 0);
     const add = el("button", { type: "button", className: "mu-add", onclick: () => fileIn.click() }, el("span", { innerHTML: I.plus }), "Add songs");
-    const head = el("div", { className: "mu-lhead" }, el("span", { textContent: lib.length ? `${lib.length} song${lib.length === 1 ? "" : "s"} · ${mb(total)}` : "No songs yet" }), add);
+    // Folder upload only works where the browser hands over folder names (desktop). iPhone and iPad can't, so they only get "Add songs".
+    const btns = el("div", { style: "display:flex;gap:6px" }, add);
+    if (!IOS) btns.append(el("button", { type: "button", className: "mu-add", onclick: () => dirIn.click() }, el("span", { innerHTML: I.addList }), "Add folder"));
+    const head = el("div", { className: "mu-lhead" }, el("span", { textContent: lib.length ? `${lib.length} song${lib.length === 1 ? "" : "s"} · ${mb(total)}` : "No songs yet" }), btns);
     const inLib = (ids) => ids.filter((id) => libById(id)).length;
     const coll = (id, name, n, icon) => {
       const thumb = el("span", { className: "mu-thumb", innerHTML: icon });
@@ -707,10 +711,11 @@ export function initPlayer(root, opts = {}) {
     panel.replaceChildren(head, coll("all", "All songs", lib.length, I.noteS), coll("fav", "Favorites", inLib(favIds), I.heartOn),
       ...lists.map((l) => coll(l.id, l.name, inLib(l.ids), I.addList)), mk);
   }
-  fileIn.addEventListener("change", async () => {
-    const picked = [...fileIn.files];
-    fileIn.value = "";
-    if (!picked.length) return;
+  const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const AUDIO_NAME = /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|weba|mp4)$/i;
+
+  // Adds the picked files, then turns them into a playlist. folder = the folder's name when a whole folder was picked.
+  async function addPicked(picked, folder) {
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch { /* ignore */ }
     try {
       const r = await addFiles(picked, (n, total) => setStatus("idle", `Adding songs… ${n} of ${total}`));
@@ -721,7 +726,48 @@ export function initPlayer(root, opts = {}) {
       if (r.dupes) bits.push(`${r.dupes} already added`);
       if (r.failed) bits.push(`${r.failed} couldn't be read`);
       setStatus(r.added ? "ok" : "warn", bits.join(" · "));
+      await offerPlaylist(r.ids, folder);
     } catch (e) { fail(e); }
+  }
+
+  // Folder picks make a playlist named after the folder. Other picks of 2+ songs ask first, suggesting the album name.
+  async function offerPlaylist(ids, folder) {
+    if (!ids.length || (!folder && ids.length < 2)) return;
+    let name = folder;
+    if (!name) {
+      const albums = new Set(ids.map((id) => libById(id)?.album || ""));
+      const guess = albums.size === 1 ? [...albums][0] : "";
+      const asked = prompt(`Make a playlist from these ${ids.length} songs? Give it a name, or cancel to skip.`, guess);
+      name = (asked || "").trim();
+    }
+    name = (name || "").trim().slice(0, 60);
+    if (!name) return;
+    const same = lists.find((l) => l.name.toLowerCase() === name.toLowerCase());
+    if (same) {
+      const next = { ...same, ids: [...same.ids, ...ids.filter((id) => !same.ids.includes(id))] };
+      await saveList(next);
+      lists = lists.map((x) => (x.id === same.id ? next : x));
+    } else {
+      const l = { id: "pl" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids: [...new Set(ids)], created: Date.now() };
+      await saveList(l);
+      lists.push(l);
+    }
+    paintList(); paintSongs();
+    toast(`${same ? "Updated" : "Created"} playlist "${name}"`);
+  }
+
+  fileIn.addEventListener("change", () => {
+    const picked = [...fileIn.files];
+    fileIn.value = "";
+    if (picked.length) addPicked(picked, "");
+  });
+  dirIn.addEventListener("change", () => {
+    const all = [...dirIn.files];
+    dirIn.value = "";
+    const picked = all.filter((f) => (f.type || "").startsWith("audio/") || AUDIO_NAME.test(f.name)); // skip cover.jpg and the like
+    if (!picked.length) { setStatus("warn", "No songs found in that folder"); return; }
+    const folder = (picked[0].webkitRelativePath || "").split("/")[0];
+    addPicked(picked, folder);
   });
 
   // ---- song list under the controls --------------------------------------------------------------
