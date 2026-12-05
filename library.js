@@ -49,6 +49,14 @@ export async function deleteList(id) {
   tx.objectStore(LS).delete(id);
   await done(tx);
 }
+// Deletes every uploaded song, playlist and Favorites from this browser. Original files on the device are untouched.
+export async function clearLibrary() {
+  const d = await db(), tx = d.transaction([ST, LS], "readwrite");
+  tx.objectStore(ST).clear();
+  tx.objectStore(LS).clear();
+  await done(tx);
+  for (const id of [...arts.keys()]) revokeArt(id);
+}
 async function putTrack(rec) {
   const d = await db(), tx = d.transaction(ST, "readwrite");
   tx.objectStore(ST).put(rec);

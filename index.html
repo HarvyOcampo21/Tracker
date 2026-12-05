@@ -582,6 +582,7 @@
     <script type="module">
       import { handleRedirect } from "./spotify.js";
       import { initPlayer } from "./player.js";
+      import { listTracks, clearLibrary } from "./library.js";
       (async () => {
         // Finish the Spotify login if we just came back from it, then start the Music tab.
         // "Connected" means a saved login exists, so it still counts as connected while offline.
@@ -813,6 +814,7 @@
         return `<section class="sec"><h3>Weeknight timings</h3><p class="hint">Today shows a schedule built from the time you get home. Weekends keep the long-study plan.</p>${["home", "walk", "buffer", "study", "show", "out"].map(row).join("")}<h3 style="margin-top:16px">If you get home at your usual time</h3>${schedHtml({}, 1)}</section>
 <section class="sec"><h3>Daily steps goal</h3><div class="sl"><label for="s-steps">Goal <output id="o-steps">${slv("steps", P.steps)}</output></label><input type="range" id="s-steps" data-k="steps" min="0" max="50000" step="500" value="${P.steps}"></div><label for="n-steps">Or type it (0 to 50,000)</label><input type="number" id="n-steps" data-k="steps" min="0" max="50000" step="100" inputmode="numeric" value="${P.steps}"><p class="hint" style="margin-top:8px">Changing the goal also changes how past days are judged on the dashboard.</p></section>
 <section class="sec"><h3>Day review</h3><label class="sw" for="ai-on"><span>AI coach comments</span><input type="checkbox" role="switch" id="ai-on" ${P.ai !== false ? "checked" : ""}></label><p class="hint">When on, "End my day" writes a personal review with AI. When off, you get a short built-in review instead.${ready ? "" : " AI needs Firebase sync, so the built-in review is used until it is set up."}</p></section>
+<section class="sec"><h3>Music storage</h3><p class="hint" id="mu-store-info">Checking…</p><p class="hint">Songs you add in Music are copied into this browser. Deleting them frees that space. Your original files and Spotify are not touched.</p><button data-a="mclear" id="mu-store-btn" disabled>Delete all uploaded songs…</button></section>
 <section class="sec"><button data-a="rs">Reset to defaults</button></section>`;
       }
       function ctx() {
@@ -1016,6 +1018,17 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
           return;
         }
         app.innerHTML = { today: vToday, set: vSet, dash: vDash, month: vMonth, apps: vApps }[view]();
+        if (view === "set") musicStorage();
+      }
+      // Settings: how much room uploaded songs take in this browser.
+      async function musicStorage(note) {
+        const info = document.getElementById("mu-store-info"), btn = document.getElementById("mu-store-btn");
+        if (!info) return;
+        const ts = await listTracks(), n = ts.length, bytes = ts.reduce((s, t) => s + (t.size || 0), 0);
+        if (!document.getElementById("mu-store-info")) return; // left Settings meanwhile
+        const size = bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.max(n ? 1 : 0, Math.round(bytes / 1e6)) + " MB";
+        info.textContent = note || (n ? `${n} song${n === 1 ? "" : "s"} stored here · ${size}` : "No songs stored in this browser.");
+        btn.disabled = !n;
       }
       document.addEventListener("click", async (e) => {
         const t = e.target.closest("[data-a],#tabs button");
@@ -1027,6 +1040,15 @@ ${we ? '<p class="focus">Free weekend day: 4 to 5 hours of study in 50-minute se
         const a = t.dataset.a,
           d = day(cur);
         if (a === "theme") setTheme();
+        else if (a === "mclear") {
+          const ts = await listTracks();
+          if (!ts.length || !confirm(`Delete all ${ts.length} uploaded song${ts.length === 1 ? "" : "s"}, your playlists and Favorites from this browser? Original files on your device aren't deleted, and this can't be undone.`)) return;
+          try {
+            await clearLibrary();
+            window.dispatchEvent(new Event("rt-music-cleared"));
+            musicStorage("Deleted. No songs stored in this browser.");
+          } catch (x) { alert("Couldn't delete the songs: " + x.message); }
+        }
         else if (a === "rs") { S.set = { ...DEF }; await B.saveSet(); render(); }
         else if (a === "foc") {
           const el = document.querySelector(".ck:not(.on)") || document.querySelector('[data-a="end"]');

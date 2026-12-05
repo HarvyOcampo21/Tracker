@@ -1134,6 +1134,15 @@ export function initPlayer(root, opts = {}) {
     paintList(); paintSongs(); paintControls(); paintHeart(); refreshStatus();
   }
 
+  // Settings > Music storage can wipe the library. Stop playback and empty every list.
+  window.addEventListener("rt-music-cleared", () => {
+    lib = []; lists = []; favIds = []; queueIds = null; reorder = false; view = "all";
+    try { localStorage.removeItem("rt:view"); } catch { /* storage blocked */ }
+    applyQueue();
+    paintList(); paintSongs(); paintControls(); paintHeart(); refreshStatus();
+    if (src === "files") paintTrack();
+  });
+
   // ---- start -----------------------------------------------------------------------------------
   paintAll();
   Promise.all([listTracks(), listLists()]).then(([l, all]) => {
