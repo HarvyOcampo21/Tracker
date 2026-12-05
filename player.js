@@ -899,6 +899,8 @@ export function initPlayer(root, opts = {}) {
       lists = prevLists; favIds = prevFav; songsSig = ""; paintSongs(); fail(e);
     });
   }
+  // Dragging: the held row follows the finger and the rows around it slide aside with transforms.
+  // Nothing is moved in the DOM until the finger lifts (moving the held row would make the browser drop the drag).
   function scroller(node) {
     for (let n = node.parentElement; n && n !== document.body; n = n.parentElement) {
       const o = getComputedStyle(n).overflowY;
@@ -908,29 +910,40 @@ export function initPlayer(root, opts = {}) {
   }
   let drag = null;
   function place() {
-    const { li, grab } = drag;
-    li.style.transform = "";
-    const others = [...sList.children].filter((x) => x !== li);
+    const d = drag, shift = d.sc0 - d.sc.scrollTop;          // how far the page has scrolled since the drag began
+    const top = d.top0 + shift, dy = d.y - d.grab - top;      // held row's offset from its own slot
+    d.li.style.transform = `translateY(${dy}px)`;
+    const center = d.y - d.grab + d.h / 2;
     let to = 0;
-    for (const o of others) { const r = o.getBoundingClientRect(); if (r.top + r.height / 2 < drag.y) to++; else break; }
-    if (sList.children[to] !== li) sList.insertBefore(li, others[to] || null);
-    const nat = li.getBoundingClientRect().top;
-    li.style.transform = `translateY(${drag.y - grab - nat}px)`;
+    d.rows.forEach((r, j) => { if (j !== d.from && r.mid + shift < center) to++; });
+    d.to = to;
+    d.rows.forEach((r, j) => {
+      if (j === d.from) return;
+      const s = d.from < to && j > d.from && j <= to ? -d.h : d.from > to && j >= to && j < d.from ? d.h : 0;
+      r.li.style.transform = s ? `translateY(${s}px)` : "";
+    });
   }
   function tick() {
     if (!drag) return;
-    const edge = 90, h = window.innerHeight;
-    const dy = drag.y < edge ? -Math.ceil((edge - drag.y) / 6) : drag.y > h - edge ? Math.ceil((drag.y - (h - edge)) / 6) : 0;
+    const edge = 90, h = window.innerHeight, y = drag.y;
+    const dy = y < edge ? -Math.ceil((edge - y) / 5) : y > h - edge ? Math.ceil((y - (h - edge)) / 5) : 0;
     if (dy) { drag.sc.scrollTop += dy; place(); }
     drag.raf = requestAnimationFrame(tick);
   }
   function endDrag() {
     if (!drag) return;
-    cancelAnimationFrame(drag.raf);
-    drag.li.style.transform = "";
-    drag.li.classList.remove("is-drag");
-    root.classList.remove("is-dragging");
+    const d = drag;
     drag = null;
+    cancelAnimationFrame(d.raf);
+    sList.classList.add("no-anim");
+    d.rows.forEach((r) => { r.li.style.transform = ""; });
+    d.li.classList.remove("is-drag");
+    root.classList.remove("is-dragging");
+    if (d.to !== d.from) {
+      const after = d.rows.filter((r, j) => j !== d.from)[d.to];
+      sList.insertBefore(d.li, after ? after.li : null);
+    }
+    requestAnimationFrame(() => sList.classList.remove("no-anim"));
     commitOrder();
   }
   sList.addEventListener("pointerdown", (e) => {
@@ -938,8 +951,10 @@ export function initPlayer(root, opts = {}) {
     if (!grip || drag || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.preventDefault();
     const li = grip.closest(".mu-song");
+    const rows = [...sList.children].map((x) => { const r = x.getBoundingClientRect(); return { li: x, mid: r.top + r.height / 2 }; });
+    const from = rows.findIndex((r) => r.li === li), rect = li.getBoundingClientRect(), sc = scroller(sList);
     grip.setPointerCapture(e.pointerId);
-    drag = { li, grip, y: e.clientY, grab: e.clientY - li.getBoundingClientRect().top, sc: scroller(sList), raf: 0 };
+    drag = { li, rows, from, to: from, y: e.clientY, grab: e.clientY - rect.top, top0: rect.top, h: rect.height, sc, sc0: sc.scrollTop, raf: 0 };
     li.classList.add("is-drag");
     root.classList.add("is-dragging");
     drag.raf = requestAnimationFrame(tick);

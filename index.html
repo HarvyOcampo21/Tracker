@@ -526,6 +526,8 @@
       .mu-more:disabled{opacity:.3;pointer-events:none}
       .mu-done[hidden]{display:none}
       .mu-grip{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:var(--ink)}
+      .mu-slist .mu-song{transition:transform .16s ease}
+      .mu-slist .mu-song.is-drag,.mu-slist.no-anim .mu-song{transition:none}
       .mu-song.is-drag{position:relative;z-index:3;background:var(--sf);border-radius:12px;box-shadow:0 8px 22px rgba(0,0,0,.28)}
       .is-dragging,.is-dragging *{cursor:grabbing}
       .mu-playall[hidden],.mu-smenu[hidden],.mu-sempty[hidden],.mu-heart[hidden],.mu-toast[hidden]{display:none}
