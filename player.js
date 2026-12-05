@@ -34,6 +34,7 @@ const I = {
   back: line('<path d="M15 6l-6 6 6 6"/>'),
   note: line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', 26),
   noteS: line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', 22),
+  up: line('<polyline points="6 15 12 9 18 15"/>', 22),
   down: line('<path d="M6 9l6 6 6-6"/>', 18),
   up: line('<path d="M18 15l-6-6-6 6"/>', 20),
   shuffle: line('<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>', 24),
@@ -124,6 +125,7 @@ const TEMPLATE = `
 <section class="mu-songs" aria-label="Songs">
   <div class="mu-shead">
     <div class="mu-stitle" tabindex="-1"><h3>Songs</h3><small></small></div>
+    <button type="button" class="mu-add mu-done" hidden>Done</button>
     <button type="button" class="mu-smenu" aria-label="Playlist options" hidden>${I.more}</button>
     <button type="button" class="mu-playall" aria-label="Play" hidden>${I.playS}</button>
   </div>
@@ -442,7 +444,7 @@ export function initPlayer(root, opts = {}) {
   function setSource(next) {
     if (next === src) return;
     if (src === "files") files.pause(); else pauseSpotify();
-    src = next;
+    src = next; reorder = false;
     k = src === "files" ? fi : sp;
     try { localStorage.setItem("rt:src", src); } catch { /* storage blocked */ }
     closePanel();
@@ -772,7 +774,7 @@ export function initPlayer(root, opts = {}) {
 
   // ---- song list under the controls --------------------------------------------------------------
   const songsEl = $(".mu-songs"), sTitle = $(".mu-stitle h3"), sSub = $(".mu-stitle small"), sHead = $(".mu-stitle");
-  const playAll = $(".mu-playall"), sMenu = $(".mu-smenu"), sList = $(".mu-slist"), sEmpty = $(".mu-sempty"), heartBtn = $(".mu-heart");
+  const doneBtn = $(".mu-done"), playAll = $(".mu-playall"), sMenu = $(".mu-smenu"), sList = $(".mu-slist"), sEmpty = $(".mu-sempty"), heartBtn = $(".mu-heart");
   const sheet = $(".mu-sheet"), sheetTitle = $(".mu-shead2"), sheetBtns = $(".mu-sbtns"), toastEl = $(".mu-toast");
 
   const libById = (id) => lib.find((t) => t.id === id);
@@ -863,7 +865,8 @@ export function initPlayer(root, opts = {}) {
       : view === "fav" ? "No favorites yet. Tap the heart on a song to add it here."
       : curList() ? "This playlist is empty. Use the ⋯ menu on any song and choose Add to playlist."
       : "";
-    return { title: viewName(), sub: plural(ts.length, "song"), rows, empty, canPlay: ts.length > 0, canEdit: !!curList(),
+    return { title: viewName(), sub: plural(ts.length, "song"), rows, empty, canPlay: ts.length > 0, canEdit: !!curList() || view === "fav", canReorder: (!!curList() || view === "fav") && ts.length > 1,
+      move: (id, d) => moveSong(id, d),
       action: lib.length === 0 ? { label: "Add songs", run: () => fileIn.click() } : null };
   }
   function spModel() {
@@ -879,27 +882,65 @@ export function initPlayer(root, opts = {}) {
     return { title: c.name || title, sub: plural(c.tracks.length, "song") + (c.more ? " (first " + c.tracks.length + " shown)" : ""), rows, empty: c.tracks.length ? "" : "No songs in here yet.", canPlay: true };
   }
 
+  // Reorder mode: Favorites and playlists get up/down arrows on every song until Done is tapped.
+  let reorder = false;
+  doneBtn.addEventListener("click", () => { reorder = false; paintSongs(); });
+  async function moveSong(id, d) {
+    const ids = viewTracks().map((t) => t.id), from = ids.indexOf(id), to = from + d;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    const next = ids.slice();
+    [next[from], next[to]] = [next[to], next[from]];
+    const l = curList(), before = l ? l : null, beforeFav = favIds;
+    try {
+      if (l) { const nl = { ...l, ids: next }; await saveList(nl); lists = lists.map((x) => (x.id === l.id ? nl : x)); }
+      else { favIds = next; await saveList({ id: "fav", name: "Favorites", ids: favIds, created: 0 }); }
+    } catch (e) { if (!before) favIds = beforeFav; throw e; }
+    // If this list is what's playing, keep the play order in step (the current song keeps playing).
+    if (queueIds && queueIds.length === ids.length && ids.every((x) => queueIds.includes(x))) { queueIds = next; applyQueue(); }
+    paintSongs();
+    const li = sList.querySelector(`.mu-song[data-key="${CSS.escape(id)}"]`);
+    const btn = li && (li.querySelector(d < 0 ? ".mu-up" : ".mu-down") || li.querySelector(".mu-more"));
+    const target = btn && !btn.disabled ? btn : li && li.querySelector(".mu-more:not(:disabled)");
+    target && target.focus({ preventScroll: true });
+  }
+
   let songsSig = "";
   function paintSongs() {
     const m = src === "files" ? filesModel() : spModel();
-    const sig = [src, m.title, m.sub, m.empty, m.canPlay, m.canEdit, m.rows.map((r) => r.key + r.name + r.sub + r.fav).join(",")].join("|");
+    if (!m.canReorder) reorder = false;
+    const ro = reorder && !!m.canReorder;
+    const sig = [src, ro, m.title, m.sub, m.empty, m.canPlay, m.canEdit, m.rows.map((r) => r.key + r.name + r.sub + r.fav).join(",")].join("|");
     if (sig === songsSig) return;
     songsSig = sig;
     sTitle.textContent = m.title;
-    sSub.textContent = m.sub;
-    playAll.hidden = !m.canPlay;
+    sSub.textContent = ro ? "Use the arrows to move songs" : m.sub;
+    doneBtn.hidden = !ro;
+    playAll.hidden = !m.canPlay || ro;
     playAll.setAttribute("aria-label", `Play ${m.title}`);
-    sMenu.hidden = !m.canEdit;
-    sList.replaceChildren(...m.rows.map((r) => {
+    sMenu.hidden = !m.canEdit || ro;
+    sList.replaceChildren(...m.rows.map((r, i) => {
       const thumb = el("span", { className: "mu-thumb" });
       if (r.art) thumb.append(el("img", { src: r.art, alt: "", loading: "lazy" })); else thumb.innerHTML = I.noteS;
       const name = el("span", { className: "mu-iname" }, el("span", { className: "mu-eqm", innerHTML: "<i></i><i></i><i></i>" }), r.name);
       const sub = el("small", {}, ...(r.fav ? [el("span", { className: "mu-favm", innerHTML: I.heartS })] : []), r.sub);
       const main = el("button", { type: "button", className: "mu-srow", onclick: () => Promise.resolve(r.play()).catch(fail) }, thumb, el("span", { className: "tx" }, name, sub));
-      const more = el("button", { type: "button", className: "mu-more", onclick: () => r.menu() });
-      more.innerHTML = I.more;
-      more.setAttribute("aria-label", `More options for ${r.name}`);
-      const li = el("li", { className: "mu-song" }, main, more);
+      let li;
+      if (ro) {
+        const mv = (d, icon, label) => {
+          const b = el("button", { type: "button", className: "mu-more " + (d < 0 ? "mu-up" : "mu-down"), onclick: () => m.move(r.key, d).catch(fail) });
+          b.innerHTML = icon;
+          b.setAttribute("aria-label", `${label}: ${r.name}`);
+          b.disabled = d < 0 ? i === 0 : i === m.rows.length - 1;
+          return b;
+        };
+        main.onclick = null; main.tabIndex = -1;
+        li = el("li", { className: "mu-song" }, main, mv(-1, I.up, "Move up"), mv(1, I.down, "Move down"));
+      } else {
+        const more = el("button", { type: "button", className: "mu-more", onclick: () => r.menu() });
+        more.innerHTML = I.more;
+        more.setAttribute("aria-label", `More options for ${r.name}`);
+        li = el("li", { className: "mu-song" }, main, more);
+      }
       li.dataset.key = r.key;
       return li;
     }));
@@ -966,7 +1007,7 @@ export function initPlayer(root, opts = {}) {
     scrollToSongs();
   }
   function openView(id) {
-    view = id;
+    view = id; reorder = false;
     try { localStorage.setItem("rt:view", view); } catch { /* storage blocked */ }
     closePanel();
     paintList(); paintSongs();
@@ -1012,12 +1053,17 @@ export function initPlayer(root, opts = {}) {
   }
   sMenu.addEventListener("click", () => {
     const l = curList();
-    if (!l) return;
+    if (!l) { if (view === "fav") openSheet("Favorites", [{ label: "Reorder songs", icon: I.addList, run: startReorder }]); return; }
     openSheet(l.name, [
+      { label: "Reorder songs", icon: I.addList, run: startReorder },
       { label: "Rename playlist", icon: I.pencil, run: () => renameList(l) },
       { label: "Delete playlist…", icon: I.trash, danger: true, run: () => dropList(l) },
     ]);
   });
+  function startReorder() {
+    if (viewTracks().length < 2) { toast("Add at least two songs to reorder"); return; }
+    reorder = true; paintSongs();
+  }
   function spTrackMenu(t) {
     openSheet(t.name, [
       { label: "Add to queue", icon: I.addList, run: async () => {
