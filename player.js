@@ -34,7 +34,7 @@ const I = {
   back: line('<path d="M15 6l-6 6 6 6"/>'),
   note: line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', 26),
   noteS: line('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', 22),
-  up: line('<polyline points="6 15 12 9 18 15"/>', 22),
+  grip: solid('<circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/>', 22),
   down: line('<path d="M6 9l6 6 6-6"/>', 18),
   up: line('<path d="M18 15l-6-6-6 6"/>', 20),
   shuffle: line('<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>', 24),
@@ -866,7 +866,6 @@ export function initPlayer(root, opts = {}) {
       : curList() ? "This playlist is empty. Use the ⋯ menu on any song and choose Add to playlist."
       : "";
     return { title: viewName(), sub: plural(ts.length, "song"), rows, empty, canPlay: ts.length > 0, canEdit: !!curList() || view === "fav", canReorder: (!!curList() || view === "fav") && ts.length > 1,
-      move: (id, d) => moveSong(id, d),
       action: lib.length === 0 ? { label: "Add songs", run: () => fileIn.click() } : null };
   }
   function spModel() {
@@ -885,35 +884,97 @@ export function initPlayer(root, opts = {}) {
   // Reorder mode: Favorites and playlists get up/down arrows on every song until Done is tapped.
   let reorder = false;
   doneBtn.addEventListener("click", () => { reorder = false; paintSongs(); });
-  async function moveSong(id, d) {
-    const ids = viewTracks().map((t) => t.id), from = ids.indexOf(id), to = from + d;
-    if (from < 0 || to < 0 || to >= ids.length) return;
-    const next = ids.slice();
-    [next[from], next[to]] = [next[to], next[from]];
-    const l = curList(), before = l ? l : null, beforeFav = favIds;
-    try {
-      if (l) { const nl = { ...l, ids: next }; await saveList(nl); lists = lists.map((x) => (x.id === l.id ? nl : x)); }
-      else { favIds = next; await saveList({ id: "fav", name: "Favorites", ids: favIds, created: 0 }); }
-    } catch (e) { if (!before) favIds = beforeFav; throw e; }
+  // The list is reordered in place (rows move in the DOM) and nothing is rebuilt, so the page never jumps.
+  let saving = Promise.resolve();
+  function commitOrder() {
+    const keys = [...sList.children].map((li) => li.dataset.key);
+    const ids = viewTracks().map((t) => t.id);
+    if (keys.length !== ids.length || keys.every((k, i) => k === ids[i])) return;
+    const l = curList(), prevLists = lists, prevFav = favIds;
+    if (l) lists = lists.map((x) => (x.id === l.id ? { ...l, ids: keys } : x)); else favIds = keys;
     // If this list is what's playing, keep the play order in step (the current song keeps playing).
-    if (queueIds && queueIds.length === ids.length && ids.every((x) => queueIds.includes(x))) { queueIds = next; applyQueue(); }
-    paintSongs();
-    const li = sList.querySelector(`.mu-song[data-key="${CSS.escape(id)}"]`);
-    const btn = li && (li.querySelector(d < 0 ? ".mu-up" : ".mu-down") || li.querySelector(".mu-more"));
-    const target = btn && !btn.disabled ? btn : li && li.querySelector(".mu-more:not(:disabled)");
-    target && target.focus({ preventScroll: true });
+    if (queueIds && queueIds.length === ids.length && ids.every((x) => queueIds.includes(x))) { queueIds = keys; applyQueue(); }
+    songsSig = sigOf(filesModel(), true);
+    saving = saving.then(() => saveList(l ? { ...l, ids: keys } : { id: "fav", name: "Favorites", ids: keys, created: 0 })).catch((e) => {
+      lists = prevLists; favIds = prevFav; songsSig = ""; paintSongs(); fail(e);
+    });
   }
+  function scroller(node) {
+    for (let n = node.parentElement; n && n !== document.body; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowY;
+      if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  let drag = null;
+  function place() {
+    const { li, grab } = drag;
+    li.style.transform = "";
+    const others = [...sList.children].filter((x) => x !== li);
+    let to = 0;
+    for (const o of others) { const r = o.getBoundingClientRect(); if (r.top + r.height / 2 < drag.y) to++; else break; }
+    if (sList.children[to] !== li) sList.insertBefore(li, others[to] || null);
+    const nat = li.getBoundingClientRect().top;
+    li.style.transform = `translateY(${drag.y - grab - nat}px)`;
+  }
+  function tick() {
+    if (!drag) return;
+    const edge = 90, h = window.innerHeight;
+    const dy = drag.y < edge ? -Math.ceil((edge - drag.y) / 6) : drag.y > h - edge ? Math.ceil((drag.y - (h - edge)) / 6) : 0;
+    if (dy) { drag.sc.scrollTop += dy; place(); }
+    drag.raf = requestAnimationFrame(tick);
+  }
+  function endDrag() {
+    if (!drag) return;
+    cancelAnimationFrame(drag.raf);
+    drag.li.style.transform = "";
+    drag.li.classList.remove("is-drag");
+    root.classList.remove("is-dragging");
+    drag = null;
+    commitOrder();
+  }
+  sList.addEventListener("pointerdown", (e) => {
+    const grip = e.target.closest(".mu-grip");
+    if (!grip || drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault();
+    const li = grip.closest(".mu-song");
+    grip.setPointerCapture(e.pointerId);
+    drag = { li, grip, y: e.clientY, grab: e.clientY - li.getBoundingClientRect().top, sc: scroller(sList), raf: 0 };
+    li.classList.add("is-drag");
+    root.classList.add("is-dragging");
+    drag.raf = requestAnimationFrame(tick);
+    place();
+  });
+  sList.addEventListener("pointermove", (e) => { if (drag) { drag.y = e.clientY; place(); } });
+  sList.addEventListener("pointerup", endDrag);
+  sList.addEventListener("pointercancel", endDrag);
+  sList.addEventListener("lostpointercapture", endDrag);
+  sList.addEventListener("contextmenu", (e) => { if (e.target.closest(".mu-grip")) e.preventDefault(); });
+  // Keyboard: arrow keys on the handle move the song one place.
+  sList.addEventListener("keydown", (e) => {
+    const grip = e.target.closest && e.target.closest(".mu-grip");
+    if (!grip || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const li = grip.closest(".mu-song"), up = e.key === "ArrowUp";
+    const other = up ? li.previousElementSibling : li.nextElementSibling;
+    if (!other) return;
+    if (up) sList.insertBefore(li, other); else sList.insertBefore(other, li);
+    grip.focus({ preventScroll: true });
+    li.scrollIntoView({ block: "nearest" });
+    commitOrder();
+  });
 
   let songsSig = "";
+  const sigOf = (m, ro) => [src, ro, m.title, m.sub, m.empty, m.canPlay, m.canEdit, m.rows.map((r) => r.key + r.name + r.sub + r.fav).join(",")].join("|");
   function paintSongs() {
     const m = src === "files" ? filesModel() : spModel();
     if (!m.canReorder) reorder = false;
     const ro = reorder && !!m.canReorder;
-    const sig = [src, ro, m.title, m.sub, m.empty, m.canPlay, m.canEdit, m.rows.map((r) => r.key + r.name + r.sub + r.fav).join(",")].join("|");
+    const sig = sigOf(m, ro);
     if (sig === songsSig) return;
     songsSig = sig;
     sTitle.textContent = m.title;
-    sSub.textContent = ro ? "Use the arrows to move songs" : m.sub;
+    sSub.textContent = ro ? "Drag the handle to move songs" : m.sub;
     doneBtn.hidden = !ro;
     playAll.hidden = !m.canPlay || ro;
     playAll.setAttribute("aria-label", `Play ${m.title}`);
@@ -926,15 +987,11 @@ export function initPlayer(root, opts = {}) {
       const main = el("button", { type: "button", className: "mu-srow", onclick: () => Promise.resolve(r.play()).catch(fail) }, thumb, el("span", { className: "tx" }, name, sub));
       let li;
       if (ro) {
-        const mv = (d, icon, label) => {
-          const b = el("button", { type: "button", className: "mu-more " + (d < 0 ? "mu-up" : "mu-down"), onclick: () => m.move(r.key, d).catch(fail) });
-          b.innerHTML = icon;
-          b.setAttribute("aria-label", `${label}: ${r.name}`);
-          b.disabled = d < 0 ? i === 0 : i === m.rows.length - 1;
-          return b;
-        };
+        const grip = el("button", { type: "button", className: "mu-more mu-grip" });
+        grip.innerHTML = I.grip;
+        grip.setAttribute("aria-label", `Move ${r.name}. Drag, or use the up and down arrow keys.`);
         main.onclick = null; main.tabIndex = -1;
-        li = el("li", { className: "mu-song" }, main, mv(-1, I.up, "Move up"), mv(1, I.down, "Move down"));
+        li = el("li", { className: "mu-song" }, main, grip);
       } else {
         const more = el("button", { type: "button", className: "mu-more", onclick: () => r.menu() });
         more.innerHTML = I.more;
